@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="si">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ceylon Oil Mill System — Feature, Security &amp; Production Readiness Report</title>
+    <style>
+      :root {
+        --bg: #f4f5f0;
+        --card: #ffffff;
+        --ink: #17261e;
+        --muted: #4b5d53;
+        --border: #dce2dc;
+        --primary: #1b4332;
+        --primary-soft: #e9f2ec;
+        --gold: #a66d14;
+        --gold-soft: #fdf6e7;
+        --danger: #9b1c1c;
+        --danger-soft: #fef2f2;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Inter", "Segoe UI", Arial, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+        padding: 28px 18px;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 36px 40px;
+        box-shadow: 0 6px 24px rgba(23, 38, 30, 0.06);
+      }
+      .top-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        border-bottom: 2px solid var(--primary);
+        padding-bottom: 18px;
+        margin-bottom: 24px;
+      }
+      .btn-print {
+        background: var(--primary);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 10px 18px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      h1 { margin: 0; font-size: 24px; color: var(--primary); }
+      h2 {
+        margin-top: 28px;
+        margin-bottom: 12px;
+        font-size: 18px;
+        color: var(--primary);
+        border-left: 4px solid var(--primary);
+        padding-left: 10px;
+      }
+      h3 { font-size: 15px; margin: 16px 0 6px; }
+      .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+      .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--primary-soft);
+        color: var(--primary);
+        border: 1px solid #c3dccb;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 14px 0;
+        font-size: 13px;
+      }
+      th, td {
+        border: 1px solid var(--border);
+        padding: 9px 11px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th { background: #eef3ef; font-weight: 700; color: var(--ink); }
+      ul, ol { padding-left: 22px; margin: 8px 0 14px; font-size: 14px; }
+      li { margin-bottom: 6px; }
+      .verdict-box {
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-top: 16px;
+        border: 1px solid;
+      }
+      .verdict-no { background: var(--danger-soft); border-color: #f8b4b4; }
+      .verdict-warn { background: var(--gold-soft); border-color: #f3d299; }
+      .verdict-title-no { color: var(--danger); font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+      .verdict-title-warn { color: var(--gold); font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+      code {
+        background: #f0f3f1;
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 12.5px;
+      }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .wrap { box-shadow: none; border: none; padding: 12px; }
+        .btn-print { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top-actions">
+        <div>
+          <h1>Ceylon Oil Mill POS &amp; Operations System</h1>
+          <div class="meta">සම්පූර්ණ විශේෂාංග, ආරක්ෂාව (Security), Data Integrity සහ Production Readiness වාර්තාව — 2026-12-02</div>
+        </div>
+        <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+
+      <div class="badge-row">
+        <span class="badge">23 System Screens</span>
+        <span class="badge">4-Role RBAC (Admin / Manager / Cashier / Staff)</span>
+        <span class="badge">Tests: 17 / 17 Passed</span>
+        <span class="badge">Build: tsc -b &amp; vite build Passed</span>
+      </div>
+
+      <h2>1. පද්ධතියට එක් කර ඇති සියලුම Features (Modules 16 / Screens 23)</h2>
+      <ol>
+        <li><strong>Staff Login &amp; Role Access (01):</strong> Admin, Manager, Cashier, Staff ලෙස roles 4ක් සහ පැය 8 session / මිනිත්තු 15 inactivity auto-lock.</li>
+        <li><strong>Overview Dashboard (02):</strong> දෛනික විකුණුම්, Bulk + Packed තෙල් තොගය, අමුද්‍රව්‍ය, මාසික ලාභය (Admin/Manager පමණි), සතිපතා ප්‍රස්ථාරය හා low-stock alerts.</li>
+        <li><strong>Sales POS, Checkout &amp; Receipts (03, 18, 19):</strong> Barcode scan (Code 128), bill discount (වට්ටම්), Cash/Card/Bank Transfer, change calculation, සහ 80 mm / 58 mm ESC/POS print &amp; reprint.</li>
+        <li><strong>Coconut Purchasing &amp; Rates (04, 20):</strong> අමු පොල්, DC පොල්, කොප්පරා KG අනුව මිලදී ගැනීම (Gross − Tare = Net KG), Cash/Credit ගෙවීම්, daily rates පාලනය හා Purchase Void පහසුකම.</li>
+        <li><strong>Oil Inventory &amp; Adjustments (05, 22):</strong> Bulk Oil Tank සහ Bottled Oil වෙන වෙනම ගණනය, සහ හේතුව හා user/time සමඟ Opening/Stock adjustment.</li>
+        <li><strong>Raw Materials, Production &amp; Bottling (06, 07, 08):</strong> අමුද්‍රව්‍ය තොග, batch extraction yield % (පුනක්කු/loss/cost සමඟ), සහ Bulk සිට බෝතල් වලට තෙල් මාරු කිරීම.</li>
+        <li><strong>Products, Code 128 &amp; Sales History/Returns (09, 10, 21, 23):</strong> නව බෝතල් SKUs, label sticker printing, price change history, partial/full bottle returns, සහ Admin/Manager Sale Void පහසුකම.</li>
+        <li><strong>Suppliers, Expenses, Payroll, P&amp;L &amp; Cash Register (11–15):</strong> Supplier payables, inventory-cost වියදම් වෙන් කිරීම, වැටුප්/OT/advances, COGS මත පදනම් වූ මාසික P&amp;L, සහ Cash drawer reconciliation.</li>
+        <li><strong>Reports &amp; Settings (16, 17):</strong> Daily/Weekly/Monthly වාර්තා, Excel (CSV BOM) හා PDF export, immutable audit log, offline outbox queue, සහ JSON Backup/Recovery test.</li>
+      </ol>
+
+      <h2>2. Security &amp; Data Integrity Protections</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>අංශය</th>
+            <th>ක්‍රියාත්මක කළ ආරක්ෂාව / Logic</th>
+            <th>ප්‍රධාන Files</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>RBAC &amp; Protected Routes</strong></td>
+            <td>Login නොවී role මාරු කිරීමේ අවදානම ඉවත් කිරීම; role 4 සඳහා routes සහ store mutations අවහිර කිරීම.</td>
+            <td><code>rbac.ts</code>, <code>App.tsx</code>, <code>TopBar.tsx</code></td>
+          </tr>
+          <tr>
+            <td><strong>Input, XSS &amp; CSV Guard</strong></td>
+            <td><code>&lt;&gt;</code>/control chars ඉවත් කිරීම, JSON backup වල 2 MB සීමාව හා prototype-pollution වැළැක්වීම, CSV <code>= + - @</code> formula injection guard.</td>
+            <td><code>validation.ts</code>, <code>backupRecovery.ts</code>, <code>ReportsScreen.tsx</code></td>
+          </tr>
+          <tr>
+            <td><strong>Fixed-Point Accounting</strong></td>
+            <td>බර (grams), පරිමාව (ml), මුදල් (cents) පූර්ණ සංඛ්‍යා මගින් ගණනය කර JS floating-point දෝෂ නැති කිරීම.</td>
+            <td><code>accounting.ts</code></td>
+          </tr>
+          <tr>
+            <td><strong>Negative Stock &amp; Atomic Rollback</strong></td>
+            <td>POS oversell, production/bottling තොග ඉක්මවීම්, සහ consumed purchase void වැළැක්වීම; දෝෂ වලදී අර්ධ වෙනස්කම් නොවී rollback වීම.</td>
+            <td><code>domainTransitions.ts</code>, <code>millStore.tsx</code></td>
+          </tr>
+          <tr>
+            <td><strong>Duplicate &amp; Cancellation Controls</strong></td>
+            <td><code>postingRef</code> + <code>clientTxnId</code> මගින් double-submit වැළැක්වීම; Discount-pro-rata returns සහ non-destructive Sale/Purchase Void + audit diffs.</td>
+            <td><code>securityGuards.ts</code>, <code>SalesHistoryScreen.tsx</code>, <code>PurchasingScreen.tsx</code></td>
+          </tr>
+          <tr>
+            <td><strong>Config, Headers &amp; Backend Prep</strong></td>
+            <td>Electron sandbox, Vite preview/Electron CSP, secret log redaction, සහ Supabase RLS + Rate-Limit Edge Function + ACID RPCs සූදානම් කිරීම.</td>
+            <td><code>main.ts</code>, <code>002_security_hardening.sql</code>, <code>003_data_integrity.sql</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>3. පරීක්ෂණ ප්‍රතිඵල (Automated Verification)</h2>
+      <ul>
+        <li><strong>Security &amp; Integrity Test Suite (<code>npm.cmd test</code>):</strong> <strong>17 / 17 සමත්</strong> (Security tests 9 + Business Logic/Accounting tests 8; 0 failed, 0 skipped).</li>
+        <li><strong>Production TypeScript &amp; Vite Build (<code>npm.cmd run build</code>):</strong> <strong>සමත් (exit code 0)</strong> — <code>dist/</code> bundle සාර්ථකව නිර්මාණය විය.</li>
+        <li><strong>සීමාවන්:</strong> Chrome DevTools remote debugging නොමැති නිසා live browser E2E click test සිදු නොවූ අතර, offline sandbox නිසා <code>npm audit</code> registry re-check අවහිර විය (pre-hardening audit හිදී 0 vulnerabilities වාර්තා විය).</li>
+      </ul>
+
+      <h2>4. අවසාන තීරණය: Supabase නැතුව Production එකට දාන්න හොඳ level එකේ තියෙනවද?</h2>
+
+      <div class="verdict-box verdict-no">
+        <div class="verdict-title-no">නැත — සැබෑ Commercial / Multi-PC / දිගුකාලීන Production භාවිතය සඳහා Supabase (හෝ Backend Database එකක්) නැතුව නිර්දේශ නොකරයි.</div>
+        <ul>
+          <li><strong>Browser <code>localStorage</code> අවදානම:</strong> දැනට සියලුම දත්ත save වන්නේ එක් browser එකක <code>localStorage</code> තුළ පමණි (<code>electron/sqliteSchema.sql</code> සැකසුවද SQLite IPC driver තවම wire කර නැත). Browser cache clear වීමෙන් හෝ PC දෝෂයකින් සියලු දත්ත නැති විය හැක.</li>
+          <li><strong>Multi-Device Sync නැත:</strong> වෙනත් පරිගණක හෝ mobile වෙතින් දත්ත හුවමාරු නොවේ.</li>
+          <li><strong>Demo Authentication පමණි:</strong> Supabase Auth නැති විට ක්‍රියාත්මක වන්නේ <code>Demo Mode (PIN: 1234)</code> වන අතර server-side RLS, real password hashing, හා server rate-limiting ක්‍රියාත්මක වීමට Supabase connect කළ යුතුය.</li>
+        </ul>
+      </div>
+
+      <div class="verdict-box verdict-warn">
+        <div class="verdict-title-warn">සීමිත භාවිතය (Single-PC Trial / Pilot Run): කොන්දේසි සහිතව පමණක් භාවිතා කළ හැක</div>
+        <ul>
+          <li>තනි පරිගණකයක, විශ්වාසවන්ත අයෙකු සමඟ අත්හදා බැලීමට POS, Purchasing, Stock, P&amp;L, Receipt Printing, සහ Business Logic සියල්ල නිවැරදිව ක්‍රියාත්මක වේ.</li>
+          <li><strong>අනිවාර්ය නීතිය:</strong> සෑම දිනකම <strong>Settings &rarr; Export Backup JSON</strong> මගින් දත්ත වෙනම USB/Drive එකකට save කර තබා ගන්න; Browser cache/site data clear නොකරන්න.</li>
+        </ul>
+      </div>
+
+      <h3>Production Ready කිරීමට ඊළඟට කළ යුතු දේ</h3>
+      <ol>
+        <li>Supabase project එකක් සාදා <code>supabase/migrations/001_initial_schema.sql</code>, <code>002_security_hardening.sql</code>, සහ <code>003_data_integrity.sql</code> apply කරන්න.</li>
+        <li><code>supabase/functions/rate-limited-api/index.ts</code> deploy කර <code>.env</code> හි <code>VITE_SUPABASE_URL</code> සහ <code>VITE_SUPABASE_ANON_KEY</code> යොදන්න.</li>
+        <li>Store mutations සජීවී Supabase RPCs වලට wire කළ පසු Cloud Backup, Multi-PC Sync සහ සම්පූර්ණ Database Security සමඟ Production Ready වේ.</li>
+      </ol>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Brand & System Palette — 01. System UI/UX design direction */
+  --color-forest-950: #0f291e;
+  --color-forest-900: #163a2b;
+  --color-forest-800: #1e4b38;
+  --color-forest-700: #295c46;
+
+  --color-primary: #2e6347;
+  --color-primary-hover: #245039;
+  --color-primary-soft: #e6efe8;
+  --color-primary-border: #cde0d3;
+
+  --color-gold: #c4882b;
+  --color-gold-hover: #ad7621;
+  --color-gold-soft: #fbf3e4;
+  --color-gold-border: #ead4a6;
+
+  --color-canvas: #f4f5f0;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8f9f6;
+  --color-border: #e2e6df;
+
+  --color-ink: #17261e;
+  --color-ink-secondary: #4c5d53;
+  --color-ink-muted: #6e7f75;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Crisp numeric alignment for LKR amounts, KG weights, and Liter volumes */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Isolated 80mm / 58mm thermal receipt, barcode sticker & PDF report printing */
+@media print {
+  body.printing-receipt *,
+  body.printing-label *,
+  body.printing-report * {
+    visibility: hidden !important;
+  }
+
+  body.printing-receipt .print-receipt-area,
+  body.printing-receipt .print-receipt-area *,
+  body.printing-label .print-label-area,
+  body.printing-label .print-label-area *,
+  body.printing-report .print-report-area,
+  body.printing-report .print-report-area * {
+    visibility: visible !important;
+  }
+
+  body.printing-report .print-report-area {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 8mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-receipt .print-receipt-area {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-receipt .print-receipt-area.paper-58mm {
+    width: 58mm !important;
+    max-width: 58mm !important;
+  }
+
+  body.printing-label .print-label-area {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+}
