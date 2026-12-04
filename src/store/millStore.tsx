@@ -20,11 +20,21 @@ import {
   updateAdminCredentials,
 } from "@/lib/authService";
 import {
+  getBackupEngineMeta,
+  getTodayDateStr,
+  normalizeMillState,
   parseBackupFile,
   runBackupRecoveryTest,
+  runRollingBackup,
   saveAutoBackup,
+  saveBackupEngineMeta,
+  type BackupEngineMeta,
   type RecoveryTestResult,
 } from "@/lib/backupRecovery";
+import {
+  hasActiveGoogleDriveToken,
+  uploadDailyBackupToGoogleDrive,
+} from "@/lib/googleDriveBackup";
 import {
   captureError,
   captureSecurityEvent,
@@ -284,6 +294,23 @@ interface MillContextValue {
   }>;
   restoreFromBackup: (rawJson: string) => ActionResult;
   runRecoveryTest: () => RecoveryTestResult;
+  backupMeta: BackupEngineMeta;
+  setAutoDailyBackup: (enabled: boolean) => void;
+  runBackupNow: (options?: {
+    trigger?: "auto-daily" | "manual";
+    uploadToGoogleDrive?: boolean;
+    interactiveDrive?: boolean;
+    clientIdOverride?: string;
+  }) => Promise<{
+    ok: boolean;
+    filename?: string;
+    desktopSavedPath?: string;
+    customFolderPath?: string | null;
+    customFolderError?: string;
+    driveUploaded?: boolean;
+    driveError?: string;
+    error?: string;
+  }>;
   resetDemoData: () => ActionResult;
   updateAdminAccount: (input: {
     currentSecret: string;
@@ -296,37 +323,37 @@ const MillContext = createContext<MillContextValue | null>(null);
 
 const VALID_ROLES = new Set<UserRole>(["Admin", "Manager", "Cashier", "Staff"]);
 
+function parseSerializedMillState(raw: string): MillState {
+  const rawParsed = JSON.parse(raw) as Partial<MillState>;
+  const parsed = stripPrototypePollutionKeys(rawParsed);
+  const validRole = VALID_ROLES.has(parsed.role as UserRole)
+    ? (parsed.role as UserRole)
+    : "Admin";
+  const sessionCheck = isSessionValid(
+    parsed.sessionExpiresAt,
+    parsed.lastActivityAt
+  );
+  const keepAuth = Boolean(parsed.isAuthenticated && sessionCheck.valid);
+  const normalized = normalizeMillState(parsed);
+
+  return {
+    ...normalized,
+    role: validRole,
+    isAuthenticated: keepAuth,
+    sessionExpiresAt: keepAuth ? parsed.sessionExpiresAt : undefined,
+    lastActivityAt: keepAuth ? parsed.lastActivityAt : undefined,
+    currentUserName: sanitizeText(
+      normalized.currentUserName || INITIAL_MILL_STATE.currentUserName,
+      60
+    ),
+  };
+}
+
 function loadInitialState(): MillState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_MILL_STATE;
-    const rawParsed = JSON.parse(raw) as Partial<MillState>;
-    const parsed = stripPrototypePollutionKeys(rawParsed);
-    const validRole = VALID_ROLES.has(parsed.role as UserRole)
-      ? (parsed.role as UserRole)
-      : "Cashier";
-    const sessionCheck = isSessionValid(
-      parsed.sessionExpiresAt,
-      parsed.lastActivityAt
-    );
-    const keepAuth = Boolean(parsed.isAuthenticated && sessionCheck.valid);
-
-    return {
-      ...INITIAL_MILL_STATE,
-      ...parsed,
-      role: validRole,
-      isAuthenticated: keepAuth,
-      sessionExpiresAt: keepAuth ? parsed.sessionExpiresAt : undefined,
-      lastActivityAt: keepAuth ? parsed.lastActivityAt : undefined,
-      currentUserName: sanitizeText(
-        parsed.currentUserName ?? INITIAL_MILL_STATE.currentUserName,
-        60
-      ),
-      hardware: {
-        ...INITIAL_MILL_STATE.hardware,
-        ...(parsed.hardware ?? {}),
-      },
-    };
+    return parseSerializedMillState(raw);
   } catch (err) {
     captureError(err, "loadInitialState");
     return INITIAL_MILL_STATE;
@@ -340,6 +367,9 @@ export function MillProvider({ children }: { children: ReactNode }) {
   );
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string | null>(
     null
+  );
+  const [backupMeta, setBackupMeta] = useState<BackupEngineMeta>(() =>
+    getBackupEngineMeta()
   );
   const postedTxnIdsRef = useRef<Set<string>>(new Set());
   const latestStateRef = useRef<MillState>(state);
@@ -359,10 +389,49 @@ export function MillProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const desktopHydratedRef = useRef<boolean>(false);
+
+  // Hydrate durable desktop disk storage if localStorage is empty (e.g. fresh desktop update)
+  useEffect(() => {
+    const bridge = typeof window !== "undefined" ? window.ceylonDesktop : undefined;
+    if (!bridge?.loadOfflineStore) {
+      desktopHydratedRef.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const hasLocal = Boolean(localStorage.getItem(STORAGE_KEY));
+        if (!hasLocal) {
+          const diskRaw = await bridge.loadOfflineStore();
+          if (!cancelled && diskRaw) {
+            const hydrated = parseSerializedMillState(diskRaw);
+            setState(hydrated);
+          }
+        }
+      } catch {
+        // Keep current in-memory state if disk read fails
+      } finally {
+        if (!cancelled) {
+          desktopHydratedRef.current = true;
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const serialized = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, serialized);
       saveAutoBackup(state);
+      if (desktopHydratedRef.current && window.ceylonDesktop?.saveOfflineStore) {
+        void window.ceylonDesktop.saveOfflineStore(serialized);
+      }
     } catch {
       // Ignore storage quota errors
     }
@@ -956,14 +1025,10 @@ export function MillProvider({ children }: { children: ReactNode }) {
     }
     const restoredState = parsed.state;
     const timestamp = nowStamp();
+    void runRollingBackup(latestStateRef.current, "pre-restore");
     captureSecurityEvent("BACKUP_RESTORED", `${state.currentUserName} restored JSON backup.`);
     setState((prev) => ({
-      ...INITIAL_MILL_STATE,
-      ...restoredState,
-      hardware: {
-        ...INITIAL_MILL_STATE.hardware,
-        ...(restoredState.hardware ?? {}),
-      },
+      ...normalizeMillState(restoredState),
       // Keep active verified session intact so restore cannot elevate privilege
       isAuthenticated: prev.isAuthenticated,
       currentUserName: prev.currentUserName,
@@ -986,6 +1051,98 @@ export function MillProvider({ children }: { children: ReactNode }) {
     }));
     return { ok: true };
   };
+
+  const setAutoDailyBackup = (enabled: boolean) => {
+    const nextMeta = saveBackupEngineMeta({ autoDailyEnabled: enabled });
+    setBackupMeta(nextMeta);
+  };
+
+  const runBackupNow: MillContextValue["runBackupNow"] = async (options) => {
+    const denied = ensureAuthorized("backup:manage");
+    if (denied) {
+      return { ok: false, error: denied.error };
+    }
+    const trigger = options?.trigger ?? "manual";
+    try {
+      const localRes = await runRollingBackup(latestStateRef.current, trigger);
+      let driveUploaded = false;
+      let driveError: string | undefined;
+
+      if (options?.uploadToGoogleDrive) {
+        const driveRes = await uploadDailyBackupToGoogleDrive(
+          latestStateRef.current,
+          {
+            interactiveIfNeeded: options.interactiveDrive ?? true,
+            clientIdOverride: options.clientIdOverride,
+          }
+        );
+        driveUploaded = driveRes.ok;
+        driveError = driveRes.error;
+      }
+
+      const refreshedMeta = getBackupEngineMeta();
+      setBackupMeta(refreshedMeta);
+      setState((prev) => ({
+        ...prev,
+        lastBackupAt: localRes.entry.createdAt,
+      }));
+
+      return {
+        ok: true,
+        filename: localRes.filename,
+        desktopSavedPath: localRes.desktopSavedPath,
+        customFolderPath: localRes.customFolderPath,
+        customFolderError: localRes.customFolderError,
+        driveUploaded,
+        driveError,
+      };
+    } catch (err) {
+      captureError(err, "runBackupNow");
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Backup failed.",
+      };
+    }
+  };
+
+  // Automatic daily backup checkpoint scheduler (on authenticated launch + every 15 min)
+  useEffect(() => {
+    if (!state.isAuthenticated || !backupMeta.autoDailyEnabled) return;
+
+    const checkAndRunDailyBackup = async () => {
+      try {
+        const currentMeta = getBackupEngineMeta();
+        if (!currentMeta.autoDailyEnabled) return;
+        const today = getTodayDateStr();
+        const needsLocalDaily = currentMeta.lastDailyBackupDate !== today;
+        const needsDriveDaily =
+          !isOffline &&
+          hasActiveGoogleDriveToken() &&
+          currentMeta.lastDriveBackupDate !== today;
+
+        if (!needsLocalDaily && !needsDriveDaily) return;
+
+        if (needsLocalDaily) {
+          const res = await runRollingBackup(latestStateRef.current, "auto-daily");
+          setState((prev) => ({ ...prev, lastBackupAt: res.entry.createdAt }));
+        }
+        if (needsDriveDaily) {
+          await uploadDailyBackupToGoogleDrive(latestStateRef.current, {
+            interactiveIfNeeded: false,
+          });
+        }
+        setBackupMeta(getBackupEngineMeta());
+      } catch (err) {
+        captureError(err, "dailyBackupScheduler");
+      }
+    };
+
+    void checkAndRunDailyBackup();
+    const timer = window.setInterval(() => {
+      void checkAndRunDailyBackup();
+    }, 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [state.isAuthenticated, backupMeta.autoDailyEnabled, isOffline]);
 
   const runRecoveryTest = () => {
     const denied = ensureAuthorized("backup:manage");
@@ -1130,6 +1287,9 @@ export function MillProvider({ children }: { children: ReactNode }) {
         syncNow,
         restoreFromBackup,
         runRecoveryTest,
+        backupMeta,
+        setAutoDailyBackup,
+        runBackupNow,
         resetDemoData,
         updateAdminAccount,
       }}

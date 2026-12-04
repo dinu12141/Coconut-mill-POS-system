@@ -12,18 +12,20 @@ const BASE_SECURITY_HEADERS = {
 
 const PRODUCTION_CSP = [
   "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "script-src 'self' https://accounts.google.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com",
+  "frame-src 'self' https://accounts.google.com",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
 ].join("; ");
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === "electron" ? "./" : "/",
   plugins: [react(), tailwindcss()],
   envPrefix: "VITE_",
   resolve: {
@@ -50,4 +52,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

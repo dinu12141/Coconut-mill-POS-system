@@ -18,32 +18,52 @@
 
 ---
 
-### B. Electron Desktop App (`electron/`)
-- Security posture in [`electron/main.ts`](../../electron/main.ts):
+### B. Electron Desktop App — Offline-First Windows Executable (`electron/`)
+- Security & offline posture in [`electron/main.ts`](../../electron/main.ts) and [`electron/preload.ts`](../../electron/preload.ts):
   - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`
-  - Navigation locked (`will-navigate` allowlist + `setWindowOpenHandler` deny)
+  - Navigation locked (`will-navigate` allowlist + `setWindowOpenHandler` deny) + single-instance window lock
   - Strict production `Content-Security-Policy` (`script-src 'self'`, `object-src 'none'`, `connect-src 'self' https://*.supabase.co wss://*.supabase.co`)
-  - Offline SQLite schema defined in [`electron/sqliteSchema.sql`](../../electron/sqliteSchema.sql).
+  - **Durable Local Disk Persistence**: State mirrors atomically to `%APPDATA%/Ceylon Oil Mill POS/pos-data/mill-state.json` (plus `.bak.json`) so sales, bulk stock, and reports work 100% offline.
+  - **Offline Admin Sign-In Fallback**: Works offline via cached salted SHA-256 credentials (or initial local Admin `Nimal Perera` / `1234` before first online Supabase login).
+- **Commands (Windows PowerShell)**:
+  ```powershell
+  # Build desktop main/preload + offline Vite bundle (dist/ + dist-electron/)
+  npm.cmd run build:electron
+
+  # Launch Desktop App locally
+  npm.cmd run electron:preview
+
+  # Package standalone Windows Desktop App & Installer into release/
+  npm.cmd run electron:dist
+  ```
 
 ---
 
-### C. Supabase Cloud Backend (Recommended for Multi-User / Production Audit)
-1. **Run SQL Migrations in order**:
-   - `supabase/migrations/001_initial_schema.sql`
-   - `supabase/migrations/002_security_hardening.sql`
-   - `supabase/migrations/003_data_integrity.sql`
-2. **Deploy Edge Function**:
-   ```bash
-   supabase secrets set SUPABASE_URL=... SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... ALLOWED_ORIGINS=https://your-pos-domain.com
-   supabase functions deploy rate-limited-api
-   ```
-3. **Configure Frontend `.env`** (public keys only — see `.env.example`):
+### C. Vercel Web Hosting (`vercel.json`)
+- Configured in [`vercel.json`](../../vercel.json) with:
+  - Framework: `vite`, Build Command: `npm run build`, Output Directory: `dist`
+  - SPA rewrites to `/index.html` (preserving static `/assets/*` files)
+  - Hardened HTTP security headers & CSP (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, Supabase `connect-src`)
+- **Vercel Setup Steps**:
+  1. Import `dinu12141/Coconut-mill-POS-system` in Vercel Dashboard.
+  2. Add Environment Variables under **Settings → Environment Variables**:
+     - `VITE_SUPABASE_URL`
+     - `VITE_SUPABASE_ANON_KEY`
+     - `VITE_SENTRY_DSN` (optional)
+  3. Deploy (`main` branch auto-deploys cleanly with `vercel.json`).
+  4. *(Optional)* In Supabase Auth **URL Configuration**, add your `https://<your-project>.vercel.app` URL under Site URL / Redirect URLs.
+
+---
+
+### D. Supabase Cloud Backend (Multi-Device Sync & Audit)
+1. **SQL Migrations (`supabase/migrations/001`–`007`)** already applied for tables, RLS, atomic RPCs, and bulk-oil / raw-material accounting.
+2. **Edge Function**: `rate-limited-api` deployed on Supabase (`ALLOWED_ORIGINS` includes your Vercel domain).
+3. **Frontend `.env`** (public keys only — see `.env.example`):
    ```env
    VITE_SUPABASE_URL=https://your-project.supabase.co
    VITE_SUPABASE_ANON_KEY=your-anon-key
    VITE_SENTRY_DSN=
    ```
-4. **Provision Admin User**: Create the owner's Auth user in Supabase Auth and set `profiles.role = 'Admin'`.
 
 ---
 

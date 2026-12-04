@@ -1,7 +1,15 @@
 node_modules/
 dist/
+dist-electron/
+release/
+out/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.tsbuildinfo
 .DS_Store
+.vercel/

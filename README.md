@@ -37,17 +37,34 @@ npm run dev
 ```
 *(On Windows PowerShell, use `npm.cmd run dev`.)*
 
-### 3. Build & Test
+### 3. Build, Test, Vercel & Electron Desktop
 ```bash
-# Run security + data integrity test suites (18 tests)
+# Run security + data integrity test suites (21 tests)
 npm test
 
-# Type-check & build production bundle into dist/
+# Run full Playwright headless browser E2E QA suite
+npm run test:e2e
+
+# Watch Playwright QA visually in an open Chromium browser window
+npm run test:e2e:headed
+
+# Type-check & build Vercel/Web production bundle into dist/
 npm run build
 
-# Preview production bundle with strict CSP & security headers
-npm run preview
+# Build offline Electron Desktop bundle (dist/ + dist-electron/)
+npm run build:electron
+
+# Launch offline Electron Desktop app locally
+npm run electron:preview
+
+# Build standalone Windows Desktop App (.exe portable & NSIS installer) into release/
+npm run electron:dist
 ```
+
+#### Hosting on Vercel
+1. Connect the GitHub repo in **Vercel** (`vercel.json` is preconfigured for Vite SPA routing and CSP security headers).
+2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel **Project Settings → Environment Variables**.
+3. Deploy — Vercel runs `npm run build` and serves `dist/`.
 
 ### 4. Optional Cloud & Monitoring Environment (`.env`)
 Copy `.env.example` to `.env` when connecting Supabase or Sentry:

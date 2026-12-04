@@ -52,6 +52,11 @@ export function GlobalQuickScanPos({
   const [receiptTarget, setReceiptTarget] = useState<ReceiptTarget | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const postingRef = useRef(false);
+  const modalOpenRef = useRef(modalOpen);
+  modalOpenRef.current = modalOpen;
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
+  const processedSeqRef = useRef<number>(0);
 
   const canSell = hasPermission(state.role, "pos:checkout");
 
@@ -110,7 +115,7 @@ export function GlobalQuickScanPos({
       );
 
       if (!match) {
-        if (modalOpen) {
+        if (modalOpenRef.current) {
           setScanError(`No bottle SKU found for "${rawCode.trim()}".`);
         } else {
           showFloatingToast(`Unknown barcode "${rawCode.trim()}".`);
@@ -119,34 +124,34 @@ export function GlobalQuickScanPos({
       }
 
       const unitMl = litersToMl(match.litersPerBottle);
+      const usedMl = cartRef.current.reduce((sum, line) => {
+        const p = state.products.find((x) => x.id === line.productId);
+        return p ? sum + line.qty * litersToMl(p.litersPerBottle) : sum;
+      }, 0);
+      const freeMl = Math.max(0, litersToMl(state.bulkOilL) - usedMl);
+
+      if (unitMl > freeMl) {
+        const msg = `Insufficient bulk oil for ${match.sizeLabel}: only ${(freeMl / 1000).toFixed(2)} L left in tank.`;
+        if (modalOpenRef.current) {
+          setScanError(msg);
+        } else {
+          showFloatingToast(msg);
+        }
+        return;
+      }
+
       setScanError("");
+      if (!modalOpenRef.current) {
+        setDraftTxnId(createUniqueId("qtxn"));
+        setCustomerLabel("Walk-in");
+        setDiscountInput("0");
+        setSubmitting(false);
+        postingRef.current = false;
+        modalOpenRef.current = true;
+        setModalOpen(true);
+      }
 
       setCart((prev) => {
-        const usedMl = prev.reduce((sum, line) => {
-          const p = state.products.find((x) => x.id === line.productId);
-          return p ? sum + line.qty * litersToMl(p.litersPerBottle) : sum;
-        }, 0);
-        const freeMl = Math.max(0, litersToMl(state.bulkOilL) - usedMl);
-
-        if (unitMl > freeMl) {
-          const msg = `Insufficient bulk oil for ${match.sizeLabel}: only ${(freeMl / 1000).toFixed(2)} L left in tank.`;
-          if (modalOpen) {
-            setScanError(msg);
-          } else {
-            showFloatingToast(msg);
-          }
-          return prev;
-        }
-
-        if (!modalOpen) {
-          setDraftTxnId(createUniqueId("qtxn"));
-          setCustomerLabel("Walk-in");
-          setDiscountInput("0");
-          setSubmitting(false);
-          postingRef.current = false;
-          setModalOpen(true);
-        }
-
         const existing = prev.find((l) => l.productId === match.id);
         if (existing) {
           return prev.map((l) =>
@@ -156,12 +161,14 @@ export function GlobalQuickScanPos({
         return [...prev, { productId: match.id, qty: 1 }];
       });
     },
-    [canSell, state.products, state.bulkOilL, modalOpen, showFloatingToast]
+    [canSell, state.products, state.bulkOilL, showFloatingToast]
   );
 
-  // Triggered explicitly from TopBar Quick Scan bar on ANY page
+  // Triggered explicitly from TopBar Quick Scan bar on ANY page (strictly once per scan seq)
   useEffect(() => {
     if (!externalScanSignal?.code) return;
+    if (externalScanSignal.seq <= processedSeqRef.current) return;
+    processedSeqRef.current = externalScanSignal.seq;
     processScannedCode(externalScanSignal.code);
   }, [externalScanSignal, processScannedCode]);
 

@@ -20,6 +20,7 @@ interface LoginThrottleState {
 
 interface StoredAdminCreds {
   username: string;
+  displayName?: string;
   salt: string;
   passwordHash: string;
   updatedAt: string;
@@ -121,7 +122,10 @@ function readStoredCreds(): StoredAdminCreds | null {
         typeof parsed.passwordHash === "string"
       ) {
         return {
-          username: sanitizeText(parsed.username, 60) || DEFAULT_ADMIN_USERNAME,
+          username: sanitizeText(parsed.username, 80) || DEFAULT_ADMIN_USERNAME,
+          displayName: parsed.displayName
+            ? sanitizeText(parsed.displayName, 60)
+            : undefined,
           salt: parsed.salt,
           passwordHash: parsed.passwordHash,
           updatedAt: parsed.updatedAt ?? "",
@@ -212,9 +216,84 @@ export function isSessionValid(
   return { valid: true };
 }
 
+async function cacheVerifiedOfflineAdmin(input: {
+  username: string;
+  displayName?: string;
+  secret: string;
+}): Promise<void> {
+  try {
+    const salt = generateSaltHex();
+    const passwordHash = await sha256Hex(`${salt}:${input.secret}`);
+    writeStoredCreds({
+      username: sanitizeText(input.username, 80),
+      displayName: input.displayName ? sanitizeText(input.displayName, 60) : undefined,
+      salt,
+      passwordHash,
+      updatedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+    });
+  } catch {
+    // Ignore storage quota or WebCrypto fallback errors
+  }
+}
+
+async function verifyOfflineFallback(
+  cleanIdentifier: string,
+  secret: string,
+  now: number
+): Promise<AuthResult> {
+  const stored = readStoredCreds();
+  if (!stored) {
+    const matchesDefault =
+      cleanIdentifier.toLowerCase() === DEFAULT_ADMIN_USERNAME.toLowerCase() &&
+      secret === DEFAULT_ADMIN_SECRET;
+    if (!matchesDefault) {
+      const cooldown = recordFailedAttempt(now);
+      return {
+        ok: false,
+        error:
+          "Offline mode: connect to the internet for Supabase Auth, or use initial local Admin (Nimal Perera / 1234).",
+        cooldownSeconds: cooldown || undefined,
+      };
+    }
+    resetLoginThrottle();
+    return {
+      ok: true,
+      userName: DEFAULT_ADMIN_USERNAME,
+      role: "Admin",
+      authMode: "demo",
+      sessionExpiresAt: now + SESSION_MAX_AGE_MS,
+    };
+  }
+
+  const candidateLower = cleanIdentifier.toLowerCase();
+  const identifierMatches =
+    candidateLower === stored.username.toLowerCase() ||
+    (stored.displayName && candidateLower === stored.displayName.toLowerCase());
+  const secretMatches = await verifyLocalSecret(secret);
+
+  if (!identifierMatches || !secretMatches) {
+    const cooldown = recordFailedAttempt(now);
+    return {
+      ok: false,
+      error: "Offline verification failed: invalid cached Admin email/username or password.",
+      cooldownSeconds: cooldown || undefined,
+    };
+  }
+
+  resetLoginThrottle();
+  return {
+    ok: true,
+    userName: stored.displayName || stored.username,
+    role: "Admin",
+    authMode: "demo",
+    sessionExpiresAt: now + SESSION_MAX_AGE_MS,
+  };
+}
+
 /**
  * Admin-only authentication:
- * Uses Supabase Auth when configured in .env; otherwise uses local salted SHA-256 credentials.
+ * Uses Supabase Auth when configured & reachable; automatically verifies cached salted SHA-256
+ * Admin credentials when running offline in desktop/browser mode.
  */
 export async function authenticateStaff(input: {
   identifier: string;
@@ -245,6 +324,13 @@ export async function authenticateStaff(input: {
   }
 
   const supa = getSupabaseConfig();
+  const browserOffline =
+    typeof navigator !== "undefined" && navigator.onLine === false;
+
+  if (supa.configured && browserOffline) {
+    return verifyOfflineFallback(cleanIdentifier, input.secret, now);
+  }
+
   if (supa.configured) {
     try {
       const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -323,6 +409,11 @@ export async function authenticateStaff(input: {
           email: data.user.email ?? cleanIdentifier,
         });
       }
+      await cacheVerifiedOfflineAdmin({
+        username: data.user?.email ?? cleanIdentifier,
+        displayName: fullName,
+        secret: input.secret,
+      });
       resetLoginThrottle();
       const ttlMs = data.expires_in
         ? Math.min(SESSION_MAX_AGE_MS, data.expires_in * 1000)
@@ -336,10 +427,7 @@ export async function authenticateStaff(input: {
         sessionExpiresAt: now + ttlMs,
       };
     } catch {
-      return {
-        ok: false,
-        error: "Unable to reach authentication service. Check connection.",
-      };
+      return verifyOfflineFallback(cleanIdentifier, input.secret, now);
     }
   }
 
@@ -466,6 +554,11 @@ export async function registerFirstSupabaseAdmin(input: {
       accessToken: data.access_token,
       userId: data.user.id,
       email: data.user.email ?? cleanEmail,
+    });
+    await cacheVerifiedOfflineAdmin({
+      username: data.user.email ?? cleanEmail,
+      displayName: cleanName,
+      secret: input.password,
     });
     const now = Date.now();
     const ttlMs = data.expires_in

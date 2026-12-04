@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   CheckCircle2,
   Cloud,
@@ -6,6 +6,8 @@ import {
   DatabaseBackup,
   Download,
   FileText,
+  FolderSync,
+  HardDriveUpload,
   KeyRound,
   Printer,
   RefreshCw,
@@ -31,10 +33,13 @@ import type {
   BillTextAlign,
 } from "@/types/system";
 import {
+  listBackupHistory,
   MAX_BACKUP_FILE_BYTES,
+  type BackupHistoryEntry,
   type RecoveryTestResult,
 } from "@/lib/backupRecovery";
 import { triggerIsolatedPrint } from "@/lib/escpos";
+import { getGoogleDriveClientId } from "@/lib/googleDriveBackup";
 import { getMonitoringConfig } from "@/lib/monitoring";
 import { getSupabaseConfig } from "@/lib/syncEngine";
 import { cn, formatLKR } from "@/lib/utils";
@@ -65,9 +70,14 @@ export function SettingsScreen() {
     syncNow,
     restoreFromBackup,
     runRecoveryTest,
+    backupMeta,
+    setAutoDailyBackup,
+    runBackupNow,
     resetDemoData,
     updateAdminAccount,
   } = useMillStore();
+  const isDesktop =
+    typeof window !== "undefined" && Boolean(window.ceylonDesktop?.isDesktop);
   const [savedNotice, setSavedNotice] = useState("");
   const [adminUsername, setAdminUsername] = useState(state.currentUserName);
   const [currentSecret, setCurrentSecret] = useState("");
@@ -90,7 +100,26 @@ export function SettingsScreen() {
   const [recoveryResult, setRecoveryResult] = useState<RecoveryTestResult | null>(
     null
   );
+  const [backupHistory, setBackupHistory] = useState<BackupHistoryEntry[]>(() =>
+    listBackupHistory()
+  );
+  const [desktopBackupDir, setDesktopBackupDir] = useState<string>("");
+  const [customBackupDir, setCustomBackupDir] = useState<string | null>(null);
+  const [driveClientId, setDriveClientId] = useState<string>(() =>
+    getGoogleDriveClientId()
+  );
+  const [backupStatusMsg, setBackupStatusMsg] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const bridge = window.ceylonDesktop;
+    if (!bridge?.getBackupStatus) return;
+    void bridge.getBackupStatus().then((info) => {
+      setDesktopBackupDir(info.defaultBackupDir);
+      setCustomBackupDir(info.customBackupDir);
+    });
+  }, []);
 
   const supaConfig = getSupabaseConfig();
   const monConfig = getMonitoringConfig();
@@ -117,23 +146,83 @@ export function SettingsScreen() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".json")) {
-      setSavedNotice("Only .json backup files are permitted.");
+      setBackupStatusMsg("Only .json backup files are permitted.");
       e.target.value = "";
       return;
     }
     if (file.size > MAX_BACKUP_FILE_BYTES) {
-      setSavedNotice("Backup file exceeds the 2 MB safety limit.");
+      setBackupStatusMsg("Backup file exceeds the 2 MB safety limit.");
       e.target.value = "";
       return;
     }
-    const text = await file.text();
-    const res = restoreFromBackup(text);
-    setSavedNotice(
-      res.ok
-        ? "Database state restored from JSON backup."
-        : res.error ?? "Backup restore failed."
-    );
+    try {
+      const text = await file.text();
+      const res = restoreFromBackup(text);
+      setBackupHistory(listBackupHistory());
+      setBackupStatusMsg(
+        res.ok
+          ? "Database state restored from JSON backup."
+          : res.error ?? "Backup restore failed."
+      );
+    } catch {
+      setBackupStatusMsg("Could not read the selected backup file.");
+    }
     e.target.value = "";
+  };
+
+  const handleRunManualBackup = async (uploadToDrive: boolean) => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setBackupStatusMsg("");
+    try {
+      const res = await runBackupNow({
+        trigger: "manual",
+        uploadToGoogleDrive: uploadToDrive,
+        interactiveDrive: uploadToDrive,
+        clientIdOverride: driveClientId,
+      });
+      setBackupHistory(listBackupHistory());
+      if (!res.ok) {
+        setBackupStatusMsg(res.error ?? "Backup failed.");
+        return;
+      }
+      if (uploadToDrive) {
+        setBackupStatusMsg(
+          res.driveUploaded
+            ? `Saved locally & uploaded "${res.filename}" to Google Drive.`
+            : `Local backup saved (${res.filename}). Drive note: ${res.driveError ?? "not uploaded"}`
+        );
+      } else if (res.customFolderPath) {
+        setBackupStatusMsg(`Backup saved locally & synced to: ${res.customFolderPath}`);
+      } else {
+        setBackupStatusMsg(
+          `Verified backup "${res.filename}" saved (${res.desktopSavedPath ?? "browser storage"}).`
+        );
+      }
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handlePickDriveFolder = async () => {
+    const bridge = window.ceylonDesktop;
+    if (!bridge?.pickBackupFolder) return;
+    const picked = await bridge.pickBackupFolder();
+    if (!picked.canceled && picked.folderPath) {
+      setCustomBackupDir(picked.folderPath);
+      setBackupStatusMsg(`Linked backup sync folder: ${picked.folderPath}`);
+      await handleRunManualBackup(false);
+    } else if (picked.error) {
+      setBackupStatusMsg(picked.error);
+    }
+  };
+
+  const handleClearDriveFolder = async () => {
+    const bridge = window.ceylonDesktop;
+    if (!bridge?.clearBackupFolder) return;
+    await bridge.clearBackupFolder();
+    setCustomBackupDir(null);
+    setBackupStatusMsg("Unlinked custom Google Drive sync folder.");
   };
 
   const handleSave = () => {
@@ -248,7 +337,7 @@ export function SettingsScreen() {
     a.href = url;
     a.download = `ceylon-oil-mill-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const sampleSale = state.salesBills[0];
@@ -1066,16 +1155,132 @@ export function SettingsScreen() {
           <CardHeader className="flex flex-row items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               <DatabaseBackup className="w-4 h-4 text-primary" />
-              <span>Automated backups &amp; recovery tests</span>
+              <span>Auto-Backup &amp; Daily Google Drive Engine</span>
             </CardTitle>
-            {state.lastBackupAt && (
-              <Badge variant="neutral">Verified {state.lastBackupAt}</Badge>
+            {(backupMeta.lastBackupAt || state.lastBackupAt) && (
+              <Badge variant="neutral">
+                Last {backupMeta.lastBackupAt ?? state.lastBackupAt}
+              </Badge>
             )}
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
             <p className="text-ink-secondary leading-relaxed">
-              Every state update writes an automated recovery snapshot. Export JSON backups anytime, restore from file, or run an automated integrity &amp; recovery test.
+              Rolling local auto-backups run automatically on every change &amp; once daily. Sync daily{" "}
+              <code className="text-ink font-mono">.json</code> snapshots straight to your Google Drive folder (Desktop) or Google Drive cloud (Web).
             </p>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-muted border border-border px-3.5 py-2.5">
+              <label className="flex items-center gap-2 font-semibold text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={backupMeta.autoDailyEnabled}
+                  onChange={(e) => setAutoDailyBackup(e.target.checked)}
+                  className="accent-primary"
+                />
+                <span>Enable automatic daily backup</span>
+              </label>
+              <span className="text-[11px] text-ink-muted">
+                {backupMeta.lastDailyBackupDate
+                  ? `Today/Last: ${backupMeta.lastDailyBackupDate}`
+                  : "Scheduled daily"}
+              </span>
+            </div>
+
+            {isDesktop && (
+              <div className="rounded-xl border border-primary-border bg-primary-soft/50 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-forest-900">
+                    <FolderSync className="w-4 h-4 text-primary" />
+                    <span>Google Drive Desktop Folder Sync</span>
+                  </div>
+                  <Badge variant={customBackupDir ? "primary" : "gold"}>
+                    {customBackupDir ? "Folder Linked" : "Local Disk Only"}
+                  </Badge>
+                </div>
+                <p className="text-[11px] text-ink-secondary">
+                  Google Drive for Desktop folder (e.g.{" "}
+                  <code className="font-mono text-ink">G:\My Drive\Oil Mill Backups</code>) තෝරා දුන්නොත් හැමදාම offline-safe auto backup එක කෙලින්ම Drive වෙත save වේ.
+                </p>
+                {desktopBackupDir && (
+                  <div className="text-[11px] text-ink-muted truncate">
+                    Local disk archive: <span className="font-mono">{desktopBackupDir}</span>
+                  </div>
+                )}
+                {customBackupDir && (
+                  <div className="text-[11px] text-forest-900 font-medium truncate">
+                    Synced folder: <span className="font-mono">{customBackupDir}</span>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePickDriveFolder}
+                    disabled={backupBusy}
+                  >
+                    <FolderSync className="w-3.5 h-3.5" />
+                    <span>{customBackupDir ? "Change Drive folder" : "Select Google Drive folder"}</span>
+                  </Button>
+                  {customBackupDir && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleClearDriveFolder}
+                      disabled={backupBusy}
+                    >
+                      Unlink
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-border bg-surface-muted/70 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-ink">
+                  <HardDriveUpload className="w-4 h-4 text-primary" />
+                  <span>Google Drive Cloud Upload (OAuth)</span>
+                </div>
+                {backupMeta.lastDriveBackupDate && (
+                  <Badge variant="primary">
+                    Drive: {backupMeta.lastDriveBackupDate}
+                  </Badge>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 items-end">
+                <div className="flex-1 min-w-[200px]">
+                  <Input
+                    label="Google OAuth Client ID (Web)"
+                    value={driveClientId}
+                    onChange={(e) => setDriveClientId(e.target.value)}
+                    placeholder="xxxx.apps.googleusercontent.com"
+                  />
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={backupBusy || isOffline}
+                  onClick={() => void handleRunManualBackup(true)}
+                >
+                  <HardDriveUpload className="w-3.5 h-3.5" />
+                  <span>{backupBusy ? "Uploading..." : "Backup to Google Drive"}</span>
+                </Button>
+              </div>
+              {backupMeta.lastDriveFileName && (
+                <div className="text-[11px] text-ink-secondary">
+                  Last cloud upload: <span className="font-mono">{backupMeta.lastDriveFileName}</span> ({backupMeta.lastDriveBackupAt})
+                </div>
+              )}
+              {backupMeta.lastDriveError && (
+                <div className="text-[11px] text-amber-ink">{backupMeta.lastDriveError}</div>
+              )}
+            </div>
+
+            {backupStatusMsg && (
+              <div className="rounded-lg bg-primary-soft border border-primary-border px-3 py-2 text-forest-900 font-medium">
+                {backupStatusMsg}
+              </div>
+            )}
 
             <input
               ref={fileInputRef}
@@ -1087,12 +1292,21 @@ export function SettingsScreen() {
 
             <div className="flex flex-wrap gap-2.5">
               <Button
+                variant="primary"
+                size="sm"
+                disabled={backupBusy}
+                onClick={() => void handleRunManualBackup(false)}
+              >
+                <DatabaseBackup className="w-3.5 h-3.5" />
+                <span>{backupBusy ? "Saving..." : "Backup now"}</span>
+              </Button>
+              <Button
                 variant="outline"
                 size="sm"
                 onClick={handleDownloadBackup}
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download backup</span>
+                <span>Download JSON</span>
               </Button>
               <Button
                 variant="outline"
@@ -1100,7 +1314,7 @@ export function SettingsScreen() {
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Restore backup</span>
+                <span>Restore JSON</span>
               </Button>
               <Button
                 variant="secondary"
@@ -1111,6 +1325,47 @@ export function SettingsScreen() {
                 <span>Run recovery test</span>
               </Button>
             </div>
+
+            {backupHistory.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Recent rolling snapshots ({backupHistory.length})
+                </div>
+                <ul className="divide-y divide-border rounded-xl border border-border bg-surface max-h-40 overflow-y-auto">
+                  {backupHistory.slice(0, 5).map((item) => (
+                    <li
+                      key={item.id}
+                      className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-ink truncate">
+                          {item.createdAt} · {item.trigger}
+                        </div>
+                        <div className="text-ink-muted tabular-nums">
+                          {item.billsCount} bills · {item.bulkOilL} L · #{item.checksum}
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const res = restoreFromBackup(item.rawStateJson);
+                          setBackupHistory(listBackupHistory());
+                          setBackupStatusMsg(
+                            res.ok
+                              ? `Restored snapshot from ${item.createdAt}.`
+                              : res.error ?? "Snapshot restore failed."
+                          );
+                        }}
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Restore</span>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {recoveryResult && (
               <div

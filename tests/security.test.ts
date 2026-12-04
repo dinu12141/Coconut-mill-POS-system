@@ -9,7 +9,13 @@ import {
   SESSION_MAX_AGE_MS,
   updateAdminCredentials,
 } from "../src/lib/authService";
-import { parseBackupFile, MAX_BACKUP_FILE_BYTES } from "../src/lib/backupRecovery";
+import {
+  computeFastChecksum,
+  MAX_BACKUP_FILE_BYTES,
+  normalizeMillState,
+  parseBackupFile,
+  runRollingBackup,
+} from "../src/lib/backupRecovery";
 import { buildEscPosPayload } from "../src/lib/escpos";
 import { captureSecurityEvent, getTelemetryEvents, redactSensitiveText } from "../src/lib/monitoring";
 import { canAccessRoute, hasPermission } from "../src/lib/rbac";
@@ -299,4 +305,27 @@ test("11. createUniqueId generates distinct Web Crypto transaction IDs without M
   assert.ok(idA.startsWith("txn-"));
   assert.ok(idB.startsWith("txn-"));
   assert.notEqual(idA, idB);
+});
+
+test("12. normalizeMillState prevents null-array crashes and runRollingBackup creates verified dated backups", async () => {
+  const partialCorrupt = {
+    ...INITIAL_MILL_STATE,
+    rawMaterialSales: null as unknown as typeof INITIAL_MILL_STATE.rawMaterialSales,
+    auditLogs: undefined as unknown as typeof INITIAL_MILL_STATE.auditLogs,
+    hardware: null as unknown as typeof INITIAL_MILL_STATE.hardware,
+    bulkOilL: -50,
+  };
+  const normalized = normalizeMillState(partialCorrupt);
+  assert.equal(Array.isArray(normalized.rawMaterialSales), true);
+  assert.equal(Array.isArray(normalized.auditLogs), true);
+  assert.equal(normalized.bulkOilL, INITIAL_MILL_STATE.bulkOilL);
+  assert.equal(typeof normalized.hardware.shopName, "string");
+
+  const res = await runRollingBackup(INITIAL_MILL_STATE, "auto-daily");
+  assert.equal(res.ok, true);
+  assert.match(res.filename, /^ceylon-oil-mill-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(
+    res.entry.checksum,
+    computeFastChecksum(res.entry.rawStateJson)
+  );
 });

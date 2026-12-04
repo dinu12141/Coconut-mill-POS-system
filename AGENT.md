@@ -61,4 +61,21 @@ This repository uses an **Agentic SDLC**. Any AI coding agent or contributor mod
   1. Update SDLC documentation (`README.md`, `DESIGN.md`, `docs/sdlc/`) when architecture, schema, routes, or business rules change.
   2. Run `npm.cmd test` — **all security & integrity tests must pass (0 failed, 0 skipped)**.
   3. Run `npm.cmd run build` (`tsc -b && vite build`) — **0 TypeScript or bundle errors**.
-  4. Never fabricate test counts or claim checks passed unless executed *after* the final edit.
+  4. For any UI, POS flow, or layout change, complete the **Live Browser Visual & Manual QA Gate** (Section 6) before signing off.
+  5. Never fabricate test counts or claim checks passed unless executed *after* the final edit.
+
+---
+
+## 6. Mandatory Live Browser & Visual Manual QA Gate
+
+Whenever UI screens, layouts, billing flows, auth, receipts, or settings change, agents MUST run automated Playwright browser QA (`npm.cmd run test:e2e`, configured in [`playwright.config.ts`](playwright.config.ts) & [`tests/e2e/pos-qa.spec.ts`](tests/e2e/pos-qa.spec.ts)) and/or launch a visible browser walkthrough (`npm.cmd run test:e2e:headed` or `npm.cmd run dev -- --port 5175` + `/browser` Chrome DevTools):
+
+1. **Admin Login & Responsive Full-Screen Check**:
+   - Verify Desktop (`1440×900` / `1920×1080`) and Laptop/Tablet viewport layout without horizontal overflow, clipped cards, or sidebar overlap.
+   - Verify no uncaught console errors or page runtime errors.
+2. **Core POS & Inventory End-to-End Flows**:
+   - Verify **Sales POS** bottle addition / barcode scan (`200000000050` / `+ Add to bill`) → pressing **Enter** completes the **Cash** sale directly (without intermediate Cash/Card/Bank popup), deducts `bulkOilL` by bottle volume, updates Cash Register & P&L, and opens auto-print Receipt Preview cleanly.
+   - Verify **Global Quick Scan** (`TopBar` `F2` scan input) works from non-POS pages (e.g., `Overview` / `Reports`) and completes & prints cleanly on **Enter**.
+   - Verify **Raw Materials** buy (`Purchasing`) increases stock & **Raw Materials** sell increases cash/revenue, and check **Profit & Loss** + **Reports**.
+3. **Settings, Bill Formatter & Auto-Backup Engine**:
+   - Verify customizable receipt header/footer changes apply cleanly to Receipt Preview, and verify **Auto-Backup & Daily Google Drive Engine** + **Run recovery test** pass cleanly in **Settings**.

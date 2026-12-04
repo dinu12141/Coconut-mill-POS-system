@@ -22,12 +22,20 @@ export function LoginScreen() {
     recordAuthFailure,
   } = useMillStore();
   const supabaseConfigured = getSupabaseConfig().configured;
-  const usingDefaultPin = !supabaseConfigured && isUsingDefaultAdminPassword();
+  const isDesktop =
+    typeof window !== "undefined" && Boolean(window.ceylonDesktop?.isDesktop);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const hasCachedOffline = !isUsingDefaultAdminPassword();
+  const offlineFallbackActive = supabaseConfigured && !isOnline;
+  const useEmailField = supabaseConfigured && !offlineFallbackActive;
+  const usingDefaultPin = !hasCachedOffline && (!supabaseConfigured || offlineFallbackActive);
 
   const [authView, setAuthView] = useState<"signin" | "setup">("signin");
   const [fullName, setFullName] = useState("Nimal Perera");
   const [username, setUsername] = useState(() =>
-    supabaseConfigured ? "" : getAdminDisplayUsername()
+    !useEmailField || hasCachedOffline ? getAdminDisplayUsername() : ""
   );
   const [pin, setPin] = useState(() => (usingDefaultPin ? "1234" : ""));
   const [confirmPin, setConfirmPin] = useState("");
@@ -37,6 +45,20 @@ export function LoginScreen() {
   const [cooldownSeconds, setCooldownSeconds] = useState(() =>
     getLoginThrottleRemainingSeconds()
   );
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => {
+      setIsOnline(false);
+      setAuthView("signin");
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -157,16 +179,24 @@ export function LoginScreen() {
               <span
                 className={cn(
                   "px-2 py-0.5 rounded-md text-[11px] font-semibold border",
-                  supabaseConfigured
-                    ? "bg-primary-soft text-primary border-primary/20"
-                    : "bg-amber-bg text-amber-ink border-amber-ink/20"
+                  offlineFallbackActive || !supabaseConfigured
+                    ? "bg-amber-bg text-amber-ink border-amber-ink/20"
+                    : "bg-primary-soft text-primary border-primary/20"
                 )}
               >
-                {supabaseConfigured ? "Supabase Auth" : "Local Admin"}
+                {offlineFallbackActive
+                  ? isDesktop
+                    ? "Desktop Offline"
+                    : "Offline Mode"
+                  : supabaseConfigured
+                    ? "Supabase Auth"
+                    : isDesktop
+                      ? "Desktop Local"
+                      : "Local Admin"}
               </span>
             </div>
 
-            {supabaseConfigured && (
+            {supabaseConfigured && !offlineFallbackActive && (
               <div className="grid grid-cols-2 rounded-xl border border-border bg-surface-muted p-1 text-xs">
                 <button
                   type="button"
@@ -233,19 +263,21 @@ export function LoginScreen() {
               )}
 
               <Input
-                label={supabaseConfigured ? "Admin email" : "Admin username"}
-                type={supabaseConfigured ? "email" : "text"}
+                label={useEmailField ? "Admin email" : "Admin username / email"}
+                type={useEmailField ? "email" : "text"}
                 maxLength={80}
-                autoComplete={supabaseConfigured ? "email" : "username"}
+                autoComplete={useEmailField ? "email" : "username"}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={
-                  supabaseConfigured ? "admin@ceylonoilmill.lk" : "Enter Admin username"
+                  useEmailField
+                    ? "admin@ceylonoilmill.lk"
+                    : "Enter Admin username or email"
                 }
               />
 
               <Input
-                label={supabaseConfigured ? "Password" : "Password / PIN"}
+                label={useEmailField ? "Password" : "Password / PIN"}
                 type="password"
                 maxLength={128}
                 autoComplete={
@@ -259,13 +291,17 @@ export function LoginScreen() {
                     : "Enter password or PIN"
                 }
                 hint={
-                  supabaseConfigured
-                    ? authView === "setup"
-                      ? "Creates your primary Admin account in Supabase Auth."
-                      : "Authenticated via Supabase Auth (Role: Admin)."
-                    : usingDefaultPin
-                      ? "Default PIN: 1234 — you can change username & password in Settings."
-                      : "Enter your updated Admin password or PIN."
+                  offlineFallbackActive
+                    ? hasCachedOffline
+                      ? "Offline mode active — sign in using your cached Admin email/password."
+                      : "Offline first launch — default Admin: Nimal Perera, PIN: 1234."
+                    : supabaseConfigured
+                      ? authView === "setup"
+                        ? "Creates your primary Admin account in Supabase Auth."
+                        : "Authenticated via Supabase Auth (Role: Admin)."
+                      : usingDefaultPin
+                        ? "Default PIN: 1234 — you can change username & password in Settings."
+                        : "Enter your updated Admin password or PIN."
                 }
               />
 

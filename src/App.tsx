@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -179,15 +180,21 @@ export function App() {
       onSelectRoute={handleSelectRoute}
       onLogout={handleLogout}
     >
-      <Suspense
-        fallback={
-          <div className="p-6 text-xs text-ink-secondary">
-            Loading module...
-          </div>
-        }
+      <ErrorBoundary
+        inline
+        key={activeRoute}
+        onReset={() => setActiveRoute("overview")}
       >
-        {renderActiveScreen()}
-      </Suspense>
+        <Suspense
+          fallback={
+            <div className="p-6 text-xs text-ink-secondary">
+              Loading module...
+            </div>
+          }
+        >
+          {renderActiveScreen()}
+        </Suspense>
+      </ErrorBoundary>
     </AppShell>
   );
 }
