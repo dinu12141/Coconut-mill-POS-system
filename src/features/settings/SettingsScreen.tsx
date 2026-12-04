@@ -38,6 +38,7 @@ import {
   type BackupHistoryEntry,
   type RecoveryTestResult,
 } from "@/lib/backupRecovery";
+import { getActiveAdminEmail } from "@/lib/authService";
 import { triggerIsolatedPrint } from "@/lib/escpos";
 import { getGoogleDriveClientId } from "@/lib/googleDriveBackup";
 import { getMonitoringConfig } from "@/lib/monitoring";
@@ -80,6 +81,7 @@ export function SettingsScreen() {
     typeof window !== "undefined" && Boolean(window.ceylonDesktop?.isDesktop);
   const [savedNotice, setSavedNotice] = useState("");
   const [adminUsername, setAdminUsername] = useState(state.currentUserName);
+  const [adminEmail, setAdminEmail] = useState(() => getActiveAdminEmail());
   const [currentSecret, setCurrentSecret] = useState("");
   const [newSecret, setNewSecret] = useState("");
   const [confirmSecret, setConfirmSecret] = useState("");
@@ -289,18 +291,24 @@ export function SettingsScreen() {
       const res = await updateAdminAccount({
         currentSecret,
         newUsername: adminUsername,
-        newSecret,
+        newEmail: state.authMode === "supabase" ? adminEmail : undefined,
+        newSecret: newSecret.trim() ? newSecret : undefined,
       });
       if (!res.ok || !res.data) {
         setCredError(res.error ?? "Failed to update Admin credentials.");
         return;
       }
       setAdminUsername(res.data.userName);
+      if (res.data.email) {
+        setAdminEmail(res.data.email);
+      }
       setCurrentSecret("");
       setNewSecret("");
       setConfirmSecret("");
       setCredSuccess(
-        `Admin credentials updated for "${res.data.userName}". Use these details on your next sign-in.`
+        res.data.emailConfirmationPending
+          ? `Details updated for "${res.data.userName}". Check your new email inbox to confirm the email change.`
+          : `Admin login details updated for "${res.data.userName}".`
       );
     } finally {
       setCredSubmitting(false);
@@ -658,12 +666,24 @@ export function SettingsScreen() {
           <CardContent>
             <form onSubmit={handleUpdateCredentials} className="space-y-3.5">
               <Input
-                label="Admin username"
+                label={state.authMode === "supabase" ? "Admin display name" : "Admin username"}
                 maxLength={60}
                 value={adminUsername}
                 onChange={(e) => setAdminUsername(e.target.value)}
-                placeholder="Enter new Admin username"
+                placeholder="Enter Admin name"
               />
+
+              {state.authMode === "supabase" && (
+                <Input
+                  label="Admin login email"
+                  type="email"
+                  maxLength={80}
+                  autoComplete="email"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                  placeholder="admin@ceylonoilmill.lk"
+                />
+              )}
 
               <Input
                 label="Current password / PIN"
@@ -672,21 +692,21 @@ export function SettingsScreen() {
                 autoComplete="current-password"
                 value={currentSecret}
                 onChange={(e) => setCurrentSecret(e.target.value)}
-                placeholder="Enter current password or PIN (default: 1234)"
+                placeholder="Enter current password to confirm changes"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="New password / PIN"
+                  label="New password / PIN (optional)"
                   type="password"
                   maxLength={128}
                   autoComplete="new-password"
                   value={newSecret}
                   onChange={(e) => setNewSecret(e.target.value)}
-                  placeholder="Min 4 characters"
+                  placeholder={state.authMode === "supabase" ? "Min 6 chars (leave blank to keep)" : "Min 4 chars (leave blank to keep)"}
                 />
                 <Input
-                  label="Confirm password / PIN"
+                  label="Confirm new password / PIN"
                   type="password"
                   maxLength={128}
                   autoComplete="new-password"
@@ -717,7 +737,7 @@ export function SettingsScreen() {
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>
-                  {credSubmitting ? "Updating..." : "Update Admin username & password"}
+                  {credSubmitting ? "Updating..." : "Save Admin login details"}
                 </span>
               </Button>
             </form>

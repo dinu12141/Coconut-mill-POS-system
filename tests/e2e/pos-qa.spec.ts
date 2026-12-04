@@ -44,7 +44,7 @@ async function signInAsAdmin(page: Page, context: BrowserContext) {
 
   await page.getByLabel(/Admin username/i).fill("Nimal Perera");
   await page.getByLabel(/Password/i).fill("1234");
-  await page.getByRole("button", { name: /Sign in as Admin/i }).click();
+  await page.getByRole("button", { name: /^Sign in$/i }).click();
 
   await expect(
     page.getByRole("heading", { name: "Business overview" })

@@ -33,55 +33,144 @@ const loginThrottle: LoginThrottleState = {
 
 let memoryFallbackCreds: StoredAdminCreds | null = null;
 const SUPABASE_SESSION_STORAGE_KEY = "ceylon_oil_mill_supa_token_v1";
+const REMEMBERED_EMAIL_KEY = "ceylon_oil_mill_remembered_email_v1";
+const REMEMBER_ME_KEY = "ceylon_oil_mill_remember_me_v1";
+const AUTH_FETCH_TIMEOUT_MS = 4500;
 
 interface ActiveSupabaseSession {
   accessToken: string;
+  refreshToken?: string;
   userId: string;
   email: string;
 }
 
 let activeSupabaseSession: ActiveSupabaseSession | null = null;
 
+export function getRememberMePreference(): boolean {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const val = localStorage.getItem(REMEMBER_ME_KEY);
+      if (val === "false") return false;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return true;
+}
+
+export function setRememberMePreference(remember: boolean): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(REMEMBER_ME_KEY, remember ? "true" : "false");
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function getRememberedAdminEmail(): string {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const saved = localStorage.getItem(REMEMBERED_EMAIL_KEY);
+      if (saved && saved.trim()) return sanitizeText(saved, 80);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return readStoredCreds()?.username ?? "";
+}
+
+export function setRememberedAdminEmail(email: string | null): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (email && email.trim()) {
+        localStorage.setItem(REMEMBERED_EMAIL_KEY, sanitizeText(email, 80));
+      } else {
+        localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 function setSupabaseSession(session: ActiveSupabaseSession | null): void {
   activeSupabaseSession = session;
+  const persistInLocal = getRememberMePreference();
   try {
     if (typeof sessionStorage !== "undefined") {
-      if (session) {
+      if (session && !persistInLocal) {
         sessionStorage.setItem(SUPABASE_SESSION_STORAGE_KEY, JSON.stringify(session));
       } else {
         sessionStorage.removeItem(SUPABASE_SESSION_STORAGE_KEY);
       }
     }
+    if (typeof localStorage !== "undefined") {
+      if (session && persistInLocal) {
+        localStorage.setItem(SUPABASE_SESSION_STORAGE_KEY, JSON.stringify(session));
+      } else {
+        localStorage.removeItem(SUPABASE_SESSION_STORAGE_KEY);
+      }
+    }
   } catch {
-    // Ignore sessionStorage restrictions
+    // Ignore storage restrictions
   }
 }
 
 export function getSupabaseSession(): ActiveSupabaseSession | null {
   if (activeSupabaseSession) return activeSupabaseSession;
-  try {
-    if (typeof sessionStorage !== "undefined") {
-      const raw = sessionStorage.getItem(SUPABASE_SESSION_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<ActiveSupabaseSession>;
-        if (parsed.accessToken && parsed.userId && parsed.email) {
-          activeSupabaseSession = {
-            accessToken: parsed.accessToken,
-            userId: parsed.userId,
-            email: parsed.email,
-          };
-          return activeSupabaseSession;
-        }
+  const readFrom = (storage: Storage | undefined): ActiveSupabaseSession | null => {
+    try {
+      if (!storage) return null;
+      const raw = storage.getItem(SUPABASE_SESSION_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<ActiveSupabaseSession>;
+      if (parsed.accessToken && parsed.userId && parsed.email) {
+        return {
+          accessToken: parsed.accessToken,
+          refreshToken: parsed.refreshToken,
+          userId: parsed.userId,
+          email: parsed.email,
+        };
       }
+    } catch {
+      // Ignore parse errors
     }
-  } catch {
-    // Ignore parse errors
+    return null;
+  };
+  const found =
+    readFrom(typeof sessionStorage !== "undefined" ? sessionStorage : undefined) ??
+    readFrom(typeof localStorage !== "undefined" ? localStorage : undefined);
+  if (found) {
+    activeSupabaseSession = found;
+    return found;
   }
   return null;
 }
 
 export function clearSupabaseSession(): void {
   setSupabaseSession(null);
+}
+
+export function getActiveAdminEmail(): string {
+  return getSupabaseSession()?.email || getRememberedAdminEmail() || "";
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = AUTH_FETCH_TIMEOUT_MS
+): Promise<Response> {
+  if (typeof AbortController === "undefined") {
+    return fetch(url, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface AuthResult {
@@ -334,7 +423,7 @@ export async function authenticateStaff(input: {
   if (supa.configured) {
     try {
       const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
-      const res = await fetch(`${supa.url}/auth/v1/token?grant_type=password`, {
+      const res = await fetchWithTimeout(`${supa.url}/auth/v1/token?grant_type=password`, {
         method: "POST",
         headers: {
           apikey: anonKey,
@@ -357,6 +446,7 @@ export async function authenticateStaff(input: {
 
       const data = (await res.json()) as {
         access_token?: string;
+        refresh_token?: string;
         expires_in?: number;
         user?: {
           id?: string;
@@ -365,14 +455,20 @@ export async function authenticateStaff(input: {
         };
       };
 
-      let authoritativeRole: UserRole | null = null;
+      const authedEmail = data.user?.email ?? cleanIdentifier;
+      const cachedCreds = readStoredCreds();
+      const hasCachedVerifiedEmail =
+        Boolean(cachedCreds?.username) &&
+        cachedCreds!.username.toLowerCase() === authedEmail.toLowerCase();
+
+      let authoritativeRole: UserRole | null = hasCachedVerifiedEmail ? "Admin" : null;
       let fullName =
         data.user?.user_metadata?.full_name ??
-        data.user?.email ??
-        cleanIdentifier;
+        cachedCreds?.displayName ??
+        authedEmail;
 
-      if (data.access_token && data.user?.id) {
-        const profRes = await fetch(
+      if (data.access_token && data.user?.id && !hasCachedVerifiedEmail) {
+        const profRes = await fetchWithTimeout(
           `${supa.url}/rest/v1/profiles?id=eq.${encodeURIComponent(data.user.id)}&select=full_name,role`,
           {
             headers: {
@@ -405,12 +501,18 @@ export async function authenticateStaff(input: {
       if (data.access_token && data.user?.id) {
         setSupabaseSession({
           accessToken: data.access_token,
+          refreshToken: data.refresh_token,
           userId: data.user.id,
-          email: data.user.email ?? cleanIdentifier,
+          email: authedEmail,
         });
       }
-      await cacheVerifiedOfflineAdmin({
-        username: data.user?.email ?? cleanIdentifier,
+      if (getRememberMePreference()) {
+        setRememberedAdminEmail(authedEmail);
+      } else {
+        setRememberedAdminEmail(null);
+      }
+      void cacheVerifiedOfflineAdmin({
+        username: authedEmail,
         displayName: fullName,
         secret: input.secret,
       });
@@ -449,6 +551,11 @@ export async function authenticateStaff(input: {
     };
   }
 
+  if (getRememberMePreference()) {
+    setRememberedAdminEmail(expectedUsername);
+  } else {
+    setRememberedAdminEmail(null);
+  }
   resetLoginThrottle();
   return {
     ok: true,
@@ -583,68 +690,118 @@ export async function registerFirstSupabaseAdmin(input: {
 export async function updateAdminCredentials(input: {
   currentSecret: string;
   newUsername: string;
-  newSecret: string;
-}): Promise<{ ok: boolean; userName?: string; error?: string }> {
+  newEmail?: string;
+  newSecret?: string;
+}): Promise<{
+  ok: boolean;
+  userName?: string;
+  email?: string;
+  emailConfirmationPending?: boolean;
+  error?: string;
+}> {
   const cleanUsername = sanitizeText(input.newUsername, 60);
   if (cleanUsername.length < 2) {
-    return { ok: false, error: "Admin username must be at least 2 characters." };
+    return { ok: false, error: "Admin display name must be at least 2 characters." };
   }
   if (!input.currentSecret) {
     return { ok: false, error: "Enter your current password / PIN." };
   }
-  if (!input.newSecret || input.newSecret.length < 4 || input.newSecret.length > 128) {
+
+  const nextSecret = (input.newSecret ?? "").trim();
+  const hasNewSecret = nextSecret.length > 0;
+  if (hasNewSecret && (nextSecret.length < 4 || nextSecret.length > 128)) {
     return {
       ok: false,
       error: "New password / PIN must be between 4 and 128 characters.",
     };
   }
 
+  const cleanNewEmail = input.newEmail ? sanitizeText(input.newEmail, 80).trim() : "";
+
   const supa = getSupabaseConfig();
   const supaSession = getSupabaseSession();
   if (supa.configured && supaSession) {
-    if (input.newSecret.length < 6) {
+    if (hasNewSecret && nextSecret.length < 6) {
       return {
         ok: false,
         error: "Supabase Admin password must be at least 6 characters.",
       };
     }
+    if (cleanNewEmail && (!cleanNewEmail.includes("@") || cleanNewEmail.length < 5)) {
+      return {
+        ok: false,
+        error: "Enter a valid Admin email address.",
+      };
+    }
     try {
       const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
-      // Verify current password first before rotating credentials
-      const verifyRes = await fetch(`${supa.url}/auth/v1/token?grant_type=password`, {
-        method: "POST",
-        headers: {
-          apikey: anonKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: supaSession.email,
-          password: input.currentSecret,
-        }),
-      });
+      const verifyRes = await fetchWithTimeout(
+        `${supa.url}/auth/v1/token?grant_type=password`,
+        {
+          method: "POST",
+          headers: {
+            apikey: anonKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: supaSession.email,
+            password: input.currentSecret,
+          }),
+        }
+      );
       if (!verifyRes.ok) {
         return { ok: false, error: "Current password is incorrect." };
       }
-      const verified = (await verifyRes.json()) as { access_token?: string };
+      const verified = (await verifyRes.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+      };
       const freshToken = verified.access_token || supaSession.accessToken;
+      const freshRefresh = verified.refresh_token || supaSession.refreshToken;
 
-      const res = await fetch(`${supa.url}/auth/v1/user`, {
+      const userPatch: {
+        password?: string;
+        email?: string;
+        data: { full_name: string };
+      } = {
+        data: { full_name: cleanUsername },
+      };
+      if (hasNewSecret) {
+        userPatch.password = nextSecret;
+      }
+      const emailChanged =
+        Boolean(cleanNewEmail) &&
+        cleanNewEmail.toLowerCase() !== supaSession.email.toLowerCase();
+      if (emailChanged) {
+        userPatch.email = cleanNewEmail;
+      }
+
+      const res = await fetchWithTimeout(`${supa.url}/auth/v1/user`, {
         method: "PUT",
         headers: {
           apikey: anonKey,
           Authorization: `Bearer ${freshToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          password: input.newSecret,
-          data: { full_name: cleanUsername },
-        }),
+        body: JSON.stringify(userPatch),
       });
+      const resBody = (await res.json().catch(() => ({}))) as {
+        email?: string;
+        new_email?: string;
+        msg?: string;
+        error_description?: string;
+      };
       if (!res.ok) {
-        return { ok: false, error: "Failed to update Supabase Admin password." };
+        return {
+          ok: false,
+          error:
+            resBody.error_description ||
+            resBody.msg ||
+            "Failed to update Admin login details.",
+        };
       }
 
-      await fetch(
+      await fetchWithTimeout(
         `${supa.url}/rest/v1/profiles?id=eq.${encodeURIComponent(supaSession.userId)}`,
         {
           method: "PATCH",
@@ -657,13 +814,35 @@ export async function updateAdminCredentials(input: {
         }
       );
 
+      const confirmedEmail = resBody.email || supaSession.email;
+      const emailConfirmationPending = Boolean(
+        emailChanged &&
+          resBody.new_email &&
+          confirmedEmail.toLowerCase() !== cleanNewEmail.toLowerCase()
+      );
+
       setSupabaseSession({
         ...supaSession,
         accessToken: freshToken,
+        refreshToken: freshRefresh,
+        email: confirmedEmail,
       });
-      return { ok: true, userName: cleanUsername };
+      if (getRememberMePreference()) {
+        setRememberedAdminEmail(confirmedEmail);
+      }
+      void cacheVerifiedOfflineAdmin({
+        username: confirmedEmail,
+        displayName: cleanUsername,
+        secret: hasNewSecret ? nextSecret : input.currentSecret,
+      });
+      return {
+        ok: true,
+        userName: cleanUsername,
+        email: confirmedEmail,
+        emailConfirmationPending,
+      };
     } catch {
-      return { ok: false, error: "Unable to reach Supabase authentication server." };
+      return { ok: false, error: "Unable to reach authentication server." };
     }
   }
 
@@ -672,14 +851,18 @@ export async function updateAdminCredentials(input: {
     return { ok: false, error: "Current password / PIN is incorrect." };
   }
 
+  const effectiveSecret = hasNewSecret ? nextSecret : input.currentSecret;
   const salt = generateSaltHex();
-  const passwordHash = await sha256Hex(`${salt}:${input.newSecret}`);
+  const passwordHash = await sha256Hex(`${salt}:${effectiveSecret}`);
   writeStoredCreds({
     username: cleanUsername,
     salt,
     passwordHash,
     updatedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
   });
+  if (getRememberMePreference()) {
+    setRememberedAdminEmail(cleanUsername);
+  }
 
-  return { ok: true, userName: cleanUsername };
+  return { ok: true, userName: cleanUsername, email: cleanUsername };
 }

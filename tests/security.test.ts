@@ -264,6 +264,20 @@ test("9. Admin-only authentication verifies credentials, updates username/passwo
   assert.equal(newCredAttempt.role, "Admin");
   assert.equal(newCredAttempt.userName, "Mill Owner");
 
+  // Updating display name without changing password preserves existing password
+  const nameOnlyChange = await updateAdminCredentials({
+    currentSecret: "Ceylon@2026",
+    newUsername: "Ceylon Admin",
+  });
+  assert.equal(nameOnlyChange.ok, true);
+  assert.equal(nameOnlyChange.userName, "Ceylon Admin");
+
+  const nameOnlyLogin = await authenticateStaff({
+    identifier: "Ceylon Admin",
+    secret: "Ceylon@2026",
+  });
+  assert.equal(nameOnlyLogin.ok, true);
+
   resetLocalAdminCredentials();
 });
 

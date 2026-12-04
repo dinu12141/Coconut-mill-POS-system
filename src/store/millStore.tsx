@@ -15,6 +15,7 @@ import {
 } from "@/lib/accounting";
 import {
   clearSupabaseSession,
+  getRememberMePreference,
   getSupabaseSession,
   isSessionValid,
   updateAdminCredentials,
@@ -315,8 +316,15 @@ interface MillContextValue {
   updateAdminAccount: (input: {
     currentSecret: string;
     newUsername: string;
-    newSecret: string;
-  }) => Promise<ActionResult<{ userName: string }>>;
+    newEmail?: string;
+    newSecret?: string;
+  }) => Promise<
+    ActionResult<{
+      userName: string;
+      email?: string;
+      emailConfirmationPending?: boolean;
+    }>
+  >;
 }
 
 const MillContext = createContext<MillContextValue | null>(null);
@@ -333,7 +341,14 @@ function parseSerializedMillState(raw: string): MillState {
     parsed.sessionExpiresAt,
     parsed.lastActivityAt
   );
-  const keepAuth = Boolean(parsed.isAuthenticated && sessionCheck.valid);
+  const rememberSession =
+    Boolean(parsed.isAuthenticated) &&
+    getRememberMePreference() &&
+    typeof parsed.sessionExpiresAt === "number" &&
+    Date.now() < parsed.sessionExpiresAt;
+  const keepAuth = Boolean(
+    parsed.isAuthenticated && (sessionCheck.valid || rememberSession)
+  );
   const normalized = normalizeMillState(parsed);
 
   return {
@@ -341,7 +356,11 @@ function parseSerializedMillState(raw: string): MillState {
     role: validRole,
     isAuthenticated: keepAuth,
     sessionExpiresAt: keepAuth ? parsed.sessionExpiresAt : undefined,
-    lastActivityAt: keepAuth ? parsed.lastActivityAt : undefined,
+    lastActivityAt: keepAuth
+      ? rememberSession && !sessionCheck.valid
+        ? Date.now()
+        : parsed.lastActivityAt
+      : undefined,
     currentUserName: sanitizeText(
       normalized.currentUserName || INITIAL_MILL_STATE.currentUserName,
       60
@@ -1194,6 +1213,7 @@ export function MillProvider({ children }: { children: ReactNode }) {
   const updateAdminAccount: MillContextValue["updateAdminAccount"] = async ({
     currentSecret,
     newUsername,
+    newEmail,
     newSecret,
   }) => {
     const denied = ensureAuthorized("settings:manage");
@@ -1202,6 +1222,7 @@ export function MillProvider({ children }: { children: ReactNode }) {
     const result = await updateAdminCredentials({
       currentSecret,
       newUsername,
+      newEmail,
       newSecret,
     });
     if (!result.ok || !result.userName) {
@@ -1212,7 +1233,7 @@ export function MillProvider({ children }: { children: ReactNode }) {
     const timestamp = nowStamp();
     captureSecurityEvent(
       "ADMIN_CREDENTIALS_UPDATED",
-      `Admin username/password updated for "${updatedName}".`
+      `Admin login details updated for "${updatedName}".`
     );
 
     setState((prev) => {
@@ -1225,7 +1246,7 @@ export function MillProvider({ children }: { children: ReactNode }) {
             action: "ADMIN_CREDENTIALS_UPDATED",
             txnId: uid("adm"),
             txnType: "ADMIN_SECURITY",
-            detail: `Updated Admin username & password (now "${updatedName}").`,
+            detail: `Updated Admin login details (now "${updatedName}").`,
             previousValues: { username: prev.currentUserName },
             updatedValues: { username: updatedName },
             user: updatedName,
@@ -1239,7 +1260,14 @@ export function MillProvider({ children }: { children: ReactNode }) {
       return next;
     });
 
-    return { ok: true, data: { userName: updatedName } };
+    return {
+      ok: true,
+      data: {
+        userName: updatedName,
+        email: result.email,
+        emailConfirmationPending: result.emailConfirmationPending,
+      },
+    };
   };
 
   return (
