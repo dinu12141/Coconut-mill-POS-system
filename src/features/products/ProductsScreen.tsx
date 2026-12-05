@@ -53,12 +53,12 @@ export function ProductsScreen({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Products &amp; prices
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Manage bottle sizes, Code 128 internal barcodes, and LKR selling prices.
           </p>
         </div>
@@ -140,7 +140,7 @@ export function ProductsScreen({
                         className="w-28 h-8 px-2.5 text-right rounded-lg border border-border bg-surface text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/30"
                       />
                     </td>
-                    <td className="px-4 py-3 text-right space-x-2">
+                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                       <Button
                         variant="secondary"
                         size="sm"

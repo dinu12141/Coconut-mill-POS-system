@@ -122,12 +122,12 @@ export function RawMaterialsScreen({ onNavigate }: RawMaterialsScreenProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Raw materials
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Real-time KG stock for Amu pol, DC coconut, and Koppara. Buying increases stock; selling deducts stock and records revenue. Total in store:{" "}
             <span className="font-semibold text-ink tabular-nums">
               {formatWeightKg(totalRawMaterialsKg)}
@@ -254,7 +254,7 @@ export function RawMaterialsScreen({ onNavigate }: RawMaterialsScreenProps) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex-1 min-w-[220px]">
+              <div className="flex-1 min-w-0 sm:min-w-[220px]">
                 <Input
                   label="Note (optional)"
                   maxLength={100}

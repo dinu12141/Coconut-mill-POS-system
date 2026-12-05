@@ -72,12 +72,12 @@ export function SalesHistoryScreen({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Sales history
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Completed sales bills, 80 mm receipt reprints (no stock change), and controlled bottle returns.
           </p>
         </div>
@@ -151,7 +151,7 @@ export function SalesHistoryScreen({
                         {bill.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-right space-x-2">
+                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                       <Button
                         variant="outline"
                         size="sm"

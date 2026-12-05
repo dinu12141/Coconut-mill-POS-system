@@ -106,12 +106,12 @@ export function ExpensesScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Expenses
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Electricity, water, transport, machine repair, fuel, bottle purchasing, packaging &amp; custom categories. Inventory-cost items are not deducted again from P&amp;L.
           </p>
         </div>

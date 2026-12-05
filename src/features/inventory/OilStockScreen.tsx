@@ -59,17 +59,17 @@ export function OilStockScreen({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Bulk oil stock
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Update oil stock as bulk liters; Sales POS bottle billing deducts liters automatically from this tank.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {hasPermission(state.role, "stock:adjust-oil") && (
             <Button
               variant="primary"
@@ -93,7 +93,7 @@ export function OilStockScreen({
 
       {/* Bulk Oil Tank Overview */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-        <Card className="md:col-span-7 p-6 flex items-center gap-6">
+        <Card className="md:col-span-7 p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left">
           <svg
             viewBox="0 0 110 106"
             className="w-24 h-24 shrink-0"

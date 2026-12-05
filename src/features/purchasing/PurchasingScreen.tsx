@@ -184,28 +184,28 @@ export function PurchasingScreen({
   return (
     <div className="space-y-6">
       {/* Header + Sell Oil / Purchase Coconut Tabs */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Purchase by weight
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Record net KG, purchase rate and supplier payment.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <div className="inline-flex rounded-xl bg-surface border border-border p-1">
             <button
               type="button"
               onClick={() => onNavigate("sales-pos")}
-              className="px-4 py-1.5 rounded-lg text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
+              className="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
             >
               Sell Oil
             </button>
             <button
               type="button"
-              className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-forest-900 text-white cursor-pointer"
+              className="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold bg-forest-900 text-white cursor-pointer"
             >
               Purchase Coconut
             </button>
@@ -259,18 +259,18 @@ export function PurchasingScreen({
       {/* Main 2-Column Quick Purchase Form + Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <Card className="lg:col-span-8">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+          <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle>Quick purchase bill</CardTitle>
               <p className="text-xs text-ink-muted mt-0.5">
-                1. Click coconut type above &rarr; 2. Type KG &rarr; 3. Press{" "}
+                1. Tap coconut type above &rarr; 2. Type KG &rarr; 3. Press{" "}
                 <kbd className="px-1.5 py-0.5 rounded bg-surface-muted border border-border text-[10px] font-semibold">
                   Enter
                 </kbd>{" "}
-                to bill &amp; print.
+                or tap Confirm.
               </p>
             </div>
-            <span className="text-xs font-bold text-primary bg-primary-soft border border-primary-border px-2.5 py-1 rounded-lg tabular-nums">
+            <span className="self-start sm:self-auto shrink-0 text-xs font-bold text-primary bg-primary-soft border border-primary-border px-2.5 py-1 rounded-lg tabular-nums">
               {selectedMaterial?.name} · {formatLKR(Number.isFinite(rate) ? rate : 0)}/KG
             </span>
           </CardHeader>
@@ -278,8 +278,8 @@ export function PurchasingScreen({
           <CardContent>
             <form onSubmit={handleConfirm} className="space-y-4">
               {/* Primary Fast Input: Weight in KG */}
-              <div className="rounded-xl border border-primary/25 bg-primary-soft/35 p-4 space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="rounded-xl border border-primary/25 bg-primary-soft/35 p-3.5 sm:p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <label
                     htmlFor="quick-purchase-kg"
                     className="text-xs font-semibold uppercase tracking-wide text-forest-900"
@@ -294,16 +294,17 @@ export function PurchasingScreen({
                   ref={kgInputRef}
                   id="quick-purchase-kg"
                   type="number"
+                  inputMode="decimal"
                   step="0.001"
                   min="0"
-                  autoFocus
+                  autoFocus={typeof window !== "undefined" && window.innerWidth >= 1024}
                   value={grossInput}
                   onChange={(e) => {
                     setError("");
                     setGrossInput(e.target.value);
                   }}
-                  placeholder="Type KG (e.g. 95) & press Enter"
-                  className="w-full h-14 px-4 rounded-xl border border-border bg-surface text-2xl font-bold text-ink placeholder:text-base placeholder:font-normal placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary tabular-nums"
+                  placeholder="Type KG (e.g. 95)"
+                  className="w-full h-13 sm:h-14 px-3.5 sm:px-4 rounded-xl border border-border bg-surface text-xl sm:text-2xl font-bold text-ink placeholder:text-sm sm:placeholder:text-base placeholder:font-normal placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary tabular-nums"
                 />
               </div>
 
@@ -401,6 +402,7 @@ export function PurchasingScreen({
                     <Input
                       label="Tare weight (KG)"
                       type="number"
+                      inputMode="decimal"
                       step="0.001"
                       min="0"
                       value={tareInput}
@@ -410,6 +412,7 @@ export function PurchasingScreen({
                     <Input
                       label="Rate / KG (LKR)"
                       type="number"
+                      inputMode="decimal"
                       step="0.5"
                       min="1"
                       value={rateInput}
@@ -492,7 +495,7 @@ export function PurchasingScreen({
 
             <div className="pt-2 border-t border-border">
               <div className="text-xs text-ink-secondary">Amount payable</div>
-              <div className="text-[28px] font-bold text-ink tabular-nums mt-0.5">
+              <div className="text-2xl sm:text-[28px] font-bold text-ink tabular-nums mt-0.5">
                 {formatLKR(amountPayable)}
               </div>
               <div className="text-xs text-ink-muted mt-1">
@@ -559,7 +562,7 @@ export function PurchasingScreen({
                           {bill.status ?? "Completed"}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-right space-x-3">
+                      <td className="px-4 py-2.5 text-right space-x-3 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() =>

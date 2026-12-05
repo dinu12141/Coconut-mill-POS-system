@@ -18,7 +18,7 @@ export function WeeklySalesChart({ data }: WeeklySalesChartProps) {
 
   return (
     <Card className="flex flex-col justify-between h-full">
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
+      <CardHeader className="flex flex-wrap flex-row items-start justify-between gap-2 sm:gap-4">
         <div>
           <CardTitle>Weekly sales performance</CardTitle>
         </div>
@@ -39,7 +39,7 @@ export function WeeklySalesChart({ data }: WeeklySalesChartProps) {
 
       <CardContent className="pt-2">
         {/* Chart area */}
-        <div className="h-[220px] flex items-end justify-between gap-4 pt-6 pb-1 px-2 border-b border-border/70">
+        <div className="h-[200px] sm:h-[220px] flex items-end justify-between gap-1.5 sm:gap-4 pt-6 pb-1 px-1 sm:px-2 border-b border-border/70">
           {data.map((point) => {
             const heightPct = Math.max(
               14,
@@ -74,7 +74,7 @@ export function WeeklySalesChart({ data }: WeeklySalesChartProps) {
         </div>
 
         {/* X-axis day labels */}
-        <div className="flex items-center justify-between gap-4 px-2 pt-2.5">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-4 px-1 sm:px-2 pt-2.5">
           {data.map((point) => (
             <div
               key={point.day}

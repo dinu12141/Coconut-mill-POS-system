@@ -354,17 +354,17 @@ export function SettingsScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Settings &amp; hardware
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Configure USB barcode scanner, 80 mm thermal POS printer, optional barcode label printer, permissions, and backups.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <Button variant="outline" size="md" onClick={handleDownloadBackup}>
             <Download className="w-4 h-4" />
             <span>Export JSON backup</span>
@@ -656,7 +656,7 @@ export function SettingsScreen() {
 
         {/* Admin Account & Password Management */}
         <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-primary" />
               <span>Admin account &amp; password</span>
@@ -1093,7 +1093,7 @@ export function SettingsScreen() {
       {/* 10 · Offline Sync, Backups & Recovery Tests */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <Card className="lg:col-span-6">
-          <CardHeader className="flex flex-row items-center justify-between gap-3">
+          <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               {isOffline ? (
                 <CloudOff className="w-4 h-4 text-gold" />
@@ -1172,7 +1172,7 @@ export function SettingsScreen() {
         </Card>
 
         <Card className="lg:col-span-6">
-          <CardHeader className="flex flex-row items-center justify-between gap-3">
+          <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               <DatabaseBackup className="w-4 h-4 text-primary" />
               <span>Auto-Backup &amp; Daily Google Drive Engine</span>
@@ -1268,7 +1268,7 @@ export function SettingsScreen() {
                 )}
               </div>
               <div className="flex flex-wrap gap-2 items-end">
-                <div className="flex-1 min-w-[200px]">
+                <div className="flex-1 min-w-0 sm:min-w-[200px]">
                   <Input
                     label="Google OAuth Client ID (Web)"
                     value={driveClientId}

@@ -262,17 +262,17 @@ export function ReportsScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Reports &amp; controls
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Daily, weekly &amp; monthly sales, bottle quantities, liters, purchases (KG), yield, stock, expenses, payroll, cash reconciliation &amp; audit log exports.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <Button variant="outline" size="md" onClick={handlePrintPdf}>
             <Printer className="w-4 h-4" />
             <span>Export PDF</span>
@@ -284,15 +284,15 @@ export function ReportsScreen() {
         </div>
       </div>
 
-      {/* Report Tabs */}
-      <div className="flex flex-wrap gap-2">
+      {/* Report Tabs (swipeable single row on mobile, wrapping cleanly on sm+) */}
+      <div className="flex overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap gap-2 no-scrollbar">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
             className={cn(
-              "px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer",
+              "px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer shrink-0 whitespace-nowrap",
               tab === t.id
                 ? "bg-forest-900 text-white border-forest-900"
                 : "bg-surface text-ink-secondary border-border hover:bg-surface-muted"

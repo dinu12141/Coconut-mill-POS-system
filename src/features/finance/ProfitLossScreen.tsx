@@ -179,12 +179,12 @@ export function ProfitLossScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Monthly profit &amp; loss
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Calculated using Cost of Goods Sold (COGS) for oil actually sold — not raw coconut purchases.
           </p>
         </div>
@@ -196,14 +196,14 @@ export function ProfitLossScreen() {
       </div>
 
       {/* Main P&L Card matching Figure 06 */}
-      <Card className="p-6 space-y-6">
+      <Card className="p-4 sm:p-6 space-y-5 sm:space-y-6">
         <div>
           <div className="text-xs font-medium text-ink-muted">
             Monthly profit &amp; loss · Live calculation
           </div>
           <div
             className={cn(
-              "text-4xl font-bold tabular-nums mt-1",
+              "text-3xl sm:text-4xl font-bold tabular-nums mt-1",
               isLoss ? "text-red-600" : "text-ink"
             )}
           >

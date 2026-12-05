@@ -72,12 +72,12 @@ export function SuppliersScreen() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Suppliers
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Coconut suppliers and credit payable balances. Total payable:{" "}
             <span className="font-semibold text-ink tabular-nums">
               {formatLKR(totalPayables)}
@@ -132,7 +132,7 @@ export function SuppliersScreen() {
                         <span className="text-xs text-ink-muted">Settled</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       {sup.payableBalanceLkr > 0 && (
                         <Button
                           variant="secondary"

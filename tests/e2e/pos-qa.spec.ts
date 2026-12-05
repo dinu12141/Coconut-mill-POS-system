@@ -43,7 +43,7 @@ async function signInAsAdmin(page: Page, context: BrowserContext) {
   await expect(page.getByText("Offline Mode")).toBeVisible();
 
   await page.getByLabel(/Admin username/i).fill("Nimal Perera");
-  await page.getByLabel(/Password/i).fill("1234");
+  await page.locator("#admin-password").fill("1234");
   await page.getByRole("button", { name: /^Sign in$/i }).click();
 
   await expect(
@@ -255,6 +255,82 @@ test.describe("Ceylon Oil Mill POS — Full End-to-End & Visual QA", () => {
     await expect(
       page.getByText(/Bill header, layout, and footer format saved/i)
     ).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("6. Mobile viewport (360x780): zero horizontal overflow across all 14 screens, bottom quick-nav & mobile POS checkout work", async ({
+    page,
+    context,
+  }) => {
+    const { pageErrors, consoleErrors } = await attachErrorCollectors(page);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await signInAsAdmin(page, context);
+
+    const mobileQuickNav = page.getByRole("region", {
+      name: "Mobile quick navigation",
+    });
+    await expect(mobileQuickNav).toBeVisible();
+
+    // Verify zero horizontal overflow across all 14 operational screens on 360px mobile
+    const routes = [
+      "Overview",
+      "Sales POS",
+      "Purchasing",
+      "Oil stock",
+      "Raw materials",
+      "Products & prices",
+      "Sales history",
+      "Suppliers",
+      "Expenses",
+      "Staff & payroll",
+      "Profit & loss",
+      "Cash register",
+      "Reports",
+      "Settings",
+    ];
+
+    for (const label of routes) {
+      await mobileQuickNav.getByRole("button", { name: "Menu", exact: true }).click();
+      await page.locator("nav").getByRole("button", { name: label, exact: true }).click();
+      await expect(page.locator("header")).toContainText(label);
+
+      const dims = await page.evaluate(() => {
+        const main = document.querySelector("main");
+        return {
+          docScroll: document.documentElement.scrollWidth,
+          winInner: window.innerWidth,
+          mainScroll: main ? main.scrollWidth : 0,
+          mainClient: main ? main.clientWidth : 0,
+        };
+      });
+      expect(dims.docScroll, `${label} document overflow`).toBeLessThanOrEqual(
+        dims.winInner
+      );
+      expect(dims.mainScroll, `${label} main overflow`).toBeLessThanOrEqual(
+        dims.mainClient
+      );
+    }
+
+    // Mobile TopBar Quick Scan works from Overview
+    await mobileQuickNav.getByRole("button", { name: "Home", exact: true }).click();
+    await page.getByRole("button", { name: "Quick scan barcode" }).click();
+    await page.getByPlaceholder("Enter barcode or bottle size…").fill("200000000100");
+    await page.getByRole("button", { name: "Bill", exact: true }).click();
+    await expect(page.getByText(/Quick Scan Bill/i)).toBeVisible();
+    await page.getByRole("button", { name: "Close modal" }).click();
+
+    // Mobile Sales POS sticky checkout bar & receipt print
+    await mobileQuickNav.getByRole("button", { name: "Sales", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Sales POS" })).toBeVisible();
+    await page.getByRole("button", { name: /\+ Add to bill/i }).first().click();
+
+    const mobilePrintBtn = page.getByRole("button", { name: "Print Bill", exact: true });
+    await expect(mobilePrintBtn).toBeVisible();
+    await mobilePrintBtn.click();
+    await expect(page.getByText(/19 · Receipt Preview/i)).toBeVisible();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

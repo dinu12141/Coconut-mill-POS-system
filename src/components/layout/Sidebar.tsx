@@ -110,7 +110,7 @@ export function Sidebar({
                   : `${item.label} restricted (${item.roles.join(" / ")})`
               }
               className={cn(
-                "w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13.5px] font-medium transition-colors text-left",
+                "w-full flex items-center justify-between px-3 py-2.5 lg:py-2 rounded-lg text-[13.5px] font-medium transition-colors text-left",
                 isActive
                   ? "bg-forest-700 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                   : isAllowed
@@ -137,7 +137,7 @@ export function Sidebar({
       <div className="px-4 py-3 border-t border-white/10 flex items-center justify-between text-[11px] text-[#9BB4A7]">
         <span className="flex items-center gap-1.5">
           <BarChart3 className="w-3.5 h-3.5 text-gold" />
-          <span>LKR · Desktop POS</span>
+          <span>LKR · POS System</span>
         </span>
         <span className="inline-flex items-center gap-1 text-[#B8CEC2]">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />

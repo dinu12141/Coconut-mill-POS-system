@@ -59,7 +59,7 @@ export function ProductCreationModal({
       size="md"
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
           <Input
             label="Bottle size label"
             value={sizeLabel}
@@ -69,6 +69,7 @@ export function ProductCreationModal({
           <Input
             label="Volume deduction (Liters)"
             type="number"
+            inputMode="decimal"
             step="0.05"
             min="0.05"
             value={litersInput}
@@ -76,10 +77,11 @@ export function ProductCreationModal({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
           <Input
             label="Selling price (LKR)"
             type="number"
+            inputMode="numeric"
             min="1"
             value={priceInput}
             onChange={(e) => setPriceInput(e.target.value)}

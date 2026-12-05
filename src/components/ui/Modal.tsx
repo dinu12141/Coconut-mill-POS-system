@@ -44,7 +44,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-forest-950/45 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-forest-950/45 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -56,13 +56,13 @@ export function Modal({
     >
       <div
         className={cn(
-          "w-full bg-surface border border-border rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]",
+          "w-full bg-surface border border-border rounded-xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh]",
           sizeMap[size]
         )}
       >
-        <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-4 shrink-0">
-          <div>
-            <h2 id={titleId} className="text-lg font-bold text-ink leading-snug">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-base sm:text-lg font-bold text-ink leading-snug">
               {title}
             </h2>
             {subtitle && (
@@ -72,14 +72,14 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors cursor-pointer"
+            className="p-2 sm:p-1.5 -mr-1 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

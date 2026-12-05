@@ -88,7 +88,7 @@ export function StockAdjustmentModal({
         </div>
 
         {/* Entry Mode Selector */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {(
             [
               { id: "opening", label: "Add bulk oil (+)" },
@@ -111,7 +111,7 @@ export function StockAdjustmentModal({
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
           <Select
             label="Adjustment direction"
             value={mode}

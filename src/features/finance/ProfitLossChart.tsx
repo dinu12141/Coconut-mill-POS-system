@@ -160,12 +160,12 @@ export function ProfitLossChart({ points }: ProfitLossChartProps) {
   const flipLeft = tooltipLeftPct > 72;
 
   return (
-    <Card className="p-6">
-      <CardHeader className="p-0 pb-5 flex flex-wrap flex-row items-center justify-between gap-4">
+    <Card className="p-4 sm:p-6">
+      <CardHeader className="p-0 pb-4 sm:pb-5 flex flex-wrap flex-row items-center justify-between gap-3 sm:gap-4">
         <div>
           <CardTitle className="text-base">Profit &amp; loss trend</CardTitle>
           <p className="text-xs text-ink-muted mt-1">
-            Hover over the curve to inspect exact date, revenue, and profit or loss
+            Tap or hover over the curve to inspect exact date, revenue, and profit or loss
           </p>
         </div>
 
@@ -182,7 +182,7 @@ export function ProfitLossChart({ points }: ProfitLossChartProps) {
                   setHoveredIdx(null);
                 }}
                 className={cn(
-                  "px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
+                  "px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
                   active
                     ? "bg-forest-900 text-white shadow-2xs"
                     : "text-ink-secondary hover:text-ink"
@@ -195,14 +195,15 @@ export function ProfitLossChart({ points }: ProfitLossChartProps) {
         </div>
       </CardHeader>
 
-      <CardContent className="p-0 space-y-5">
+      <CardContent className="p-0 space-y-4 sm:space-y-5">
         {/* Spacious Chart Container */}
-        <div className="relative w-full">
+        <div className="relative w-full overflow-hidden">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-auto select-none cursor-crosshair overflow-visible"
+            className="w-full h-auto select-none cursor-crosshair"
             onMouseMove={handleMouseMove}
+            onClick={handleMouseMove}
             onMouseLeave={() => setHoveredIdx(null)}
             role="img"
             aria-label="Profit and loss curve"

@@ -58,10 +58,10 @@ export function CashRegisterScreen() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+        <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
           Cash register
         </h1>
-        <p className="text-sm text-ink-secondary mt-1">
+        <p className="text-xs sm:text-sm text-ink-secondary mt-1">
           Track cash drawer inflows, outflows, manual adjustments, and end-of-shift reconciliation.
         </p>
       </div>

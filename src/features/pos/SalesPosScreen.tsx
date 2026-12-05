@@ -51,8 +51,15 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
   );
   const [receiptTarget, setReceiptTarget] = useState<ReceiptTarget | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
+  const billCardRef = useRef<HTMLDivElement>(null);
   const lastScanEnterAtRef = useRef<number>(0);
   const postingRef = useRef<boolean>(false);
+
+  const focusScanIfDesktop = () => {
+    if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+      scanRef.current?.focus({ preventScroll: true });
+    }
+  };
 
   const nextBillNo = `SALE-${String(state.nextSaleSeq).padStart(5, "0")}`;
 
@@ -68,7 +75,9 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
   const remainingBulkMl = Math.max(0, totalBulkMl - cartMl);
 
   useEffect(() => {
-    scanRef.current?.focus();
+    if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+      scanRef.current?.focus();
+    }
   }, []);
 
   const addProductToBill = useCallback(
@@ -339,28 +348,28 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
   return (
     <div className="space-y-5">
       {/* Header + Mode Switcher + Scanner Ready Bar */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
             Sales POS
           </h1>
-          <p className="text-sm text-ink-secondary mt-1">
+          <p className="text-xs sm:text-sm text-ink-secondary mt-1">
             Scan a barcode or choose a bottle size.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <div className="inline-flex rounded-xl bg-surface border border-border p-1">
             <button
               type="button"
-              className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-forest-900 text-white cursor-pointer"
+              className="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold bg-forest-900 text-white cursor-pointer"
             >
               Sell Oil
             </button>
             <button
               type="button"
               onClick={() => onNavigate("purchasing")}
-              className="px-4 py-1.5 rounded-lg text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
+              className="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
             >
               Purchase Coconut
             </button>
@@ -424,20 +433,20 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Scanner + Bottle Cards */}
         <div className="lg:col-span-7 xl:col-span-8 2xl:col-span-9 space-y-4">
-          <form onSubmit={handleBarcodeSubmit} className="flex gap-2.5">
-            <div className="relative flex-1">
-              <ScanBarcode className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <form onSubmit={handleBarcodeSubmit} className="flex gap-2 sm:gap-2.5">
+            <div className="relative flex-1 min-w-0">
+              <ScanBarcode className="w-4 h-4 text-ink-muted absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 ref={scanRef}
                 type="text"
                 maxLength={64}
                 value={scanInput}
                 onChange={(e) => setScanInput(sanitizeSearchQuery(e.target.value))}
-                placeholder="Scan barcode or search product…"
-                className="w-full h-11 pl-10 pr-4 rounded-xl border border-border bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                placeholder="Scan barcode or search…"
+                className="w-full h-11 pl-9 sm:pl-10 pr-3 sm:pr-4 rounded-xl border border-border bg-surface text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               />
             </div>
-            <Button type="submit" variant="secondary" size="lg">
+            <Button type="submit" variant="secondary" size="lg" className="shrink-0 px-3.5 sm:px-5">
               Add scan
             </Button>
           </form>
@@ -455,8 +464,8 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
             </div>
           )}
 
-          {/* Product Grid matching Figure 03 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4 gap-4">
+          {/* Product Grid matching Figure 03 (2-column compact layout on mobile) */}
+          <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-4 gap-2.5 sm:gap-4">
             {filteredProducts.map((product) => {
               const inCart =
                 cart.find((c) => c.productId === product.id)?.qty ?? 0;
@@ -468,22 +477,22 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
               return (
                 <Card
                   key={product.id}
-                  className="p-4 flex flex-col justify-between gap-3"
+                  className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
                     {/* Gold Bottle Graphic matching Figure 03 */}
-                    <div className="w-10 h-13 rounded-t-xl rounded-b-lg bg-[#E4A944] border border-[#C4882B] flex flex-col items-center justify-center shrink-0 relative shadow-2xs">
-                      <div className="w-3.5 h-1.5 bg-forest-900 rounded-t-sm -mt-3.5 mb-1.5" />
-                      <span className="bg-white/95 text-forest-900 text-[8px] font-bold px-1 py-0.5 rounded-xs tracking-wider">
+                    <div className="w-8 h-11 sm:w-10 sm:h-13 rounded-t-xl rounded-b-lg bg-[#E4A944] border border-[#C4882B] flex flex-col items-center justify-center shrink-0 relative shadow-2xs">
+                      <div className="w-3 sm:w-3.5 h-1.5 bg-forest-900 rounded-t-sm -mt-3 sm:-mt-3.5 mb-1 sm:mb-1.5" />
+                      <span className="bg-white/95 text-forest-900 text-[7px] sm:text-[8px] font-bold px-1 py-0.5 rounded-xs tracking-wider">
                         OIL
                       </span>
                     </div>
 
                     <div className="min-w-0">
-                      <div className="text-base font-bold text-ink leading-tight">
+                      <div className="text-sm sm:text-base font-bold text-ink leading-tight truncate">
                         {product.sizeLabel}
                       </div>
-                      <div className="text-sm font-semibold text-primary tabular-nums mt-0.5">
+                      <div className="text-xs sm:text-sm font-semibold text-primary tabular-nums mt-0.5">
                         {formatLKR(product.priceLkr)}
                       </div>
                       <div className="text-[10px] font-mono text-ink-muted truncate mt-0.5">
@@ -492,7 +501,7 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] sm:text-[11px]">
                     <span
                       className={cn(
                         "tabular-nums",
@@ -501,7 +510,7 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
                           : "text-ink-muted"
                       )}
                     >
-                      {maxAddable} available from bulk
+                      {maxAddable} avail
                     </span>
                     {inCart > 0 && (
                       <span className="font-semibold text-primary tabular-nums">
@@ -513,17 +522,17 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
                   <Button
                     variant="secondary"
                     size="pos"
-                    className="w-full"
+                    className="w-full min-h-10 sm:min-h-12 py-2 sm:py-3 px-2.5 sm:px-5 text-xs sm:text-[15px]"
                     disabled={outOfStock || atLimit}
                     onClick={() => {
                       addProductToBill(product.id);
-                      scanRef.current?.focus({ preventScroll: true });
+                      focusScanIfDesktop();
                     }}
                   >
                     {outOfStock
                       ? "Low bulk oil"
                       : atLimit
-                        ? "Bulk limit reached"
+                        ? "Limit reached"
                         : "+ Add to bill"}
                   </Button>
                 </Card>
@@ -533,7 +542,8 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
         </div>
 
         {/* Right: Current Bill Cart */}
-        <Card className="lg:col-span-5 xl:col-span-4 2xl:col-span-3 p-5 space-y-4 lg:sticky lg:top-0">
+        <div ref={billCardRef} className="lg:col-span-5 xl:col-span-4 2xl:col-span-3 lg:sticky lg:top-0">
+          <Card className="p-4 sm:p-5 space-y-4">
           <div className="flex items-start justify-between border-b border-border pb-3">
             <div>
               <h2 className="text-base font-bold text-ink">Current bill</h2>
@@ -569,6 +579,7 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
             />
             <input
               type="number"
+              inputMode="decimal"
               min="0"
               max={subtotalPayable}
               value={discountInput}
@@ -602,8 +613,8 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
                   key={line.productId}
                   className="py-3 flex items-center justify-between gap-2"
                 >
-                  <div>
-                    <div className="text-sm font-semibold text-ink">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-ink truncate">
                       {line.sizeLabel}
                     </div>
                     <div className="text-xs text-ink-muted tabular-nums">
@@ -611,30 +622,30 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <div className="inline-flex items-center rounded-lg border border-border bg-surface-muted">
                       <button
                         type="button"
                         onClick={() => updateLineQty(line.productId, -1)}
-                        className="p-1.5 hover:text-ink text-ink-secondary cursor-pointer"
+                        className="p-2 sm:p-1.5 hover:text-ink text-ink-secondary cursor-pointer"
                         aria-label={`Decrease ${line.sizeLabel}`}
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="px-2 text-xs font-semibold tabular-nums">
+                      <span className="px-1.5 sm:px-2 text-xs font-semibold tabular-nums">
                         {line.qty}
                       </span>
                       <button
                         type="button"
                         onClick={() => updateLineQty(line.productId, 1)}
-                        className="p-1.5 hover:text-ink text-ink-secondary cursor-pointer"
+                        className="p-2 sm:p-1.5 hover:text-ink text-ink-secondary cursor-pointer"
                         aria-label={`Increase ${line.sizeLabel}`}
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
-                    <span className="w-20 text-right text-sm font-bold text-ink tabular-nums">
+                    <span className="w-16 sm:w-20 text-right text-xs sm:text-sm font-bold text-ink tabular-nums">
                       {formatLKR(line.lineTotal)}
                     </span>
 
@@ -645,7 +656,7 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
                           prev.filter((c) => c.productId !== line.productId)
                         )
                       }
-                      className="p-1 text-ink-muted hover:text-red-600 cursor-pointer"
+                      className="p-1.5 sm:p-1 text-ink-muted hover:text-red-600 cursor-pointer"
                       aria-label={`Remove ${line.sizeLabel}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -694,7 +705,37 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
             Cash sale · Press Enter to print &amp; deduct stock immediately.
           </p>
         </Card>
+        </div>
       </div>
+
+      {/* Sticky Mobile Checkout Bar when items are in cart */}
+      {enrichedCart.length > 0 && (
+        <div className="lg:hidden sticky -bottom-4 -mx-3.5 px-3.5 py-2.5 bg-surface/95 backdrop-blur border-t border-border shadow-lg flex items-center justify-between gap-2 z-20">
+          <button
+            type="button"
+            onClick={() =>
+              billCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
+            className="text-left min-w-0 cursor-pointer"
+          >
+            <div className="text-[11px] font-medium text-ink-secondary tabular-nums">
+              {totalBottles} {totalBottles === 1 ? "bottle" : "bottles"} · View bill
+            </div>
+            <div className="text-base font-bold text-ink tabular-nums truncate">
+              {formatLKR(totalPayable)}
+            </div>
+          </button>
+          <Button
+            variant="primary"
+            size="md"
+            className="shrink-0"
+            onClick={handleDirectCashPrint}
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print Bill</span>
+          </Button>
+        </div>
+      )}
 
       {/* Screen 19 · Receipt Modal (auto-prints on sale completion) */}
       <ReceiptModal
@@ -702,7 +743,7 @@ export function SalesPosScreen({ onNavigate }: SalesPosScreenProps) {
         autoPrint={Boolean(receiptTarget && !receiptTarget.isReprint)}
         onClose={() => {
           setReceiptTarget(null);
-          scanRef.current?.focus({ preventScroll: true });
+          focusScanIfDesktop();
         }}
       />
 

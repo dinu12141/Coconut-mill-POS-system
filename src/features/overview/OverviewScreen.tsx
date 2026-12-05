@@ -88,10 +88,10 @@ export function OverviewScreen({ onNavigate }: OverviewScreenProps) {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="text-[28px] font-bold tracking-tight text-ink leading-tight">
+        <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-tight">
           Business overview
         </h1>
-        <p className="text-sm text-ink-secondary mt-1">
+        <p className="text-xs sm:text-sm text-ink-secondary mt-1">
           Monitor your mill&apos;s daily performance.
         </p>
       </div>
@@ -153,7 +153,7 @@ export function OverviewScreen({ onNavigate }: OverviewScreenProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={() => onNavigate("sales-pos")}
